@@ -1,7 +1,8 @@
-// 厨房大乱斗 - 游戏核心逻辑
+// 厨房大乱斗 - 游戏核心逻辑（v2.0 增强版）
+// ==========================================
+// 新增功能：手柄支持、真实菜谱制作、独立背包商店、精彩回放
 // ==========================================
 
-// 游戏状态
 const GameState = {
     LOBBY: 'lobby',
     CHARACTER_SELECT: 'character_select',
@@ -11,10 +12,25 @@ const GameState = {
     RESULT: 'result',
     SHOP: 'shop',
     RULES: 'rules',
-    SPECTATE: 'spectate'
+    SPECTATE: 'spectate',
+    REPLAY: 'replay'
 };
 
-// 角色定义
+const GAMEPAD_MAPPING = {
+    A_BUTTON: 0, B_BUTTON: 1, X_BUTTON: 2, Y_BUTTON: 3,
+    LB: 4, RB: 5, LT: 6, RT: 7,
+    SELECT: 8, START: 9,
+    LEFT_STICK_CLICK: 10, RIGHT_STICK_CLICK: 11,
+    DPAD_UP: 12, DPAD_DOWN: 13, DPAD_LEFT: 14, DPAD_RIGHT: 15
+};
+
+const CONTROL_SCHEMES = [
+    { type: 'keyboard', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', action: 'Space', useItem: 'KeyQ', name: 'WASD' },
+    { type: 'keyboard', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', action: 'Enter', useItem: 'ShiftRight', name: '方向键' },
+    { type: 'keyboard', up: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', action: 'KeyU', useItem: 'KeyO', name: 'IJKL' },
+    { type: 'keyboard', up: 'Numpad8', down: 'Numpad5', left: 'Numpad4', right: 'Numpad6', action: 'Numpad7', useItem: 'Numpad9', name: '小键盘' }
+];
+
 const CHARACTERS = [
     { id: 'chef1', name: '火爆主厨', emoji: '👨‍🍳', skill: '烹饪速度+20%', skillType: 'cook_speed', skillValue: 0.2 },
     { id: 'chef2', name: '快手刀客', emoji: '👩‍🍳', skill: '切菜速度+25%', skillType: 'cut_speed', skillValue: 0.25 },
@@ -26,7 +42,6 @@ const CHARACTERS = [
     { id: 'chef8', name: '发明家', emoji: '👩‍🍳', skill: '初始多一个道具', skillType: 'extra_item', skillValue: 1 }
 ];
 
-// 菜谱定义
 const RECIPES = [
     { id: 'salad', name: '蔬菜沙拉', emoji: '🥗', ingredients: ['lettuce', 'tomato', 'cucumber'], cookTime: 0, cutTime: 3, score: 15, coins: 5, difficulty: 1 },
     { id: 'soup', name: '番茄汤', emoji: '🍲', ingredients: ['tomato', 'onion', 'carrot'], cookTime: 5, cutTime: 2, score: 20, coins: 8, difficulty: 2 },
@@ -38,30 +53,19 @@ const RECIPES = [
     { id: 'steak', name: '牛排套餐', emoji: '🥩', ingredients: ['meat', 'potato', 'carrot'], cookTime: 12, cutTime: 3, score: 50, coins: 20, difficulty: 4 }
 ];
 
-// 食材定义
 const INGREDIENTS = {
-    lettuce: { name: '生菜', emoji: '🥬' },
-    tomato: { name: '番茄', emoji: '🍅' },
-    cucumber: { name: '黄瓜', emoji: '🥒' },
-    onion: { name: '洋葱', emoji: '🧅' },
-    carrot: { name: '胡萝卜', emoji: '🥕' },
-    pasta: { name: '意面', emoji: '🍝' },
-    meat: { name: '肉排', emoji: '🥩' },
-    bread: { name: '面包', emoji: '🍞' },
-    dough: { name: '面团', emoji: '🍞' },
-    cheese: { name: '奶酪', emoji: '🧀' },
-    pepperoni: { name: '香肠', emoji: '🌭' },
-    rice: { name: '米饭', emoji: '🍚' },
-    fish: { name: '鱼', emoji: '🐟' },
-    seaweed: { name: '海苔', emoji: '🌿' },
-    flour: { name: '面粉', emoji: '🌾' },
-    egg: { name: '鸡蛋', emoji: '🥚' },
-    sugar: { name: '糖', emoji: '🍬' },
-    cream: { name: '奶油', emoji: '🥛' },
+    lettuce: { name: '生菜', emoji: '🥬' }, tomato: { name: '番茄', emoji: '🍅' },
+    cucumber: { name: '黄瓜', emoji: '🥒' }, onion: { name: '洋葱', emoji: '🧅' },
+    carrot: { name: '胡萝卜', emoji: '🥕' }, pasta: { name: '意面', emoji: '🍝' },
+    meat: { name: '肉排', emoji: '🥩' }, bread: { name: '面包', emoji: '🍞' },
+    dough: { name: '面团', emoji: '🍞' }, cheese: { name: '奶酪', emoji: '🧀' },
+    pepperoni: { name: '香肠', emoji: '🌭' }, rice: { name: '米饭', emoji: '🍚' },
+    fish: { name: '鱼', emoji: '🐟' }, seaweed: { name: '海苔', emoji: '🌿' },
+    flour: { name: '面粉', emoji: '🌾' }, egg: { name: '鸡蛋', emoji: '🥚' },
+    sugar: { name: '糖', emoji: '🍬' }, cream: { name: '奶油', emoji: '🥛' },
     potato: { name: '土豆', emoji: '🥔' }
 };
 
-// 道具定义
 const ITEMS = [
     { id: 'freeze_pot', name: '冰冻锅', emoji: '🧊', price: 15, description: '冻结对手炉灶3秒', type: 'offensive' },
     { id: 'speed_shoes', name: '加速鞋', emoji: '👟', price: 12, description: '移动速度+50%，持续5秒', type: 'buff' },
@@ -73,232 +77,672 @@ const ITEMS = [
     { id: 'instant_cook', name: '急速烹饪', emoji: '⚡', price: 22, description: '立即完成一个正在烹饪的菜', type: 'utility' }
 ];
 
-// 搞笑称号
 const FUNNY_TITLES = [
     { id: 'fastest', name: '⚡ 闪电厨师', condition: 'most_orders' },
-    { id: 'slowest', name: '🐢 蜗牛大厨', condition: 'least_orders' },
     { id: 'messy', name: '🌪️ 混乱制造机', condition: 'most_mess' },
     { id: 'cleanest', name: '✨ 洁癖达人', condition: 'most_clean' },
-    { id: 'lucky', name: '🍀 幸运星', condition: 'most_items' },
     { id: 'victim', name: '🎯 靶子选手', condition: 'most_targeted' },
     { id: 'saboteur', name: '😈 搞破坏专家', condition: 'most_offensive' },
-    { id: 'chef', name: '👨‍🍳 真正的厨师', condition: 'most_cooked' },
     { id: 'runner', name: '🏃 马拉松选手', condition: 'most_distance' },
     { id: 'idle', name: '😴 划水大师', condition: 'most_idle' }
 ];
 
-// 控制方案
-const CONTROL_SCHEMES = [
-    { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', action: 'Space', useItem: 'KeyQ', name: 'WASD' },
-    { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', action: 'Enter', useItem: 'ShiftRight', name: '方向键' },
-    { up: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', action: 'KeyU', useItem: 'KeyO', name: 'IJKL' },
-    { up: 'Numpad8', down: 'Numpad5', left: 'Numpad4', right: 'Numpad6', action: 'Numpad7', useItem: 'Numpad9', name: '小键盘' }
-];
+// ============ 手柄管理器 ============
+class GamepadManager {
+    constructor(game) {
+        this.game = game;
+        this.connectedGamepads = new Map();
+        this.previousButtonStates = new Map();
+        this.playerGamepadMap = new Map();
+        this.characterSelectIndex = new Map();
+        this.setupListeners();
+        this.startPolling();
+    }
 
-// 游戏主类
+    setupListeners() {
+        window.addEventListener('gamepadconnected', (e) => {
+            this.connectedGamepads.set(e.gamepad.index, e.gamepad);
+            this.previousButtonStates.set(e.gamepad.index, new Array(20).fill(false));
+            this.characterSelectIndex.set(e.gamepad.index, 0);
+            this.updateGamepadStatusUI();
+        });
+        window.addEventListener('gamepaddisconnected', (e) => {
+            this.connectedGamepads.delete(e.gamepad.index);
+            this.previousButtonStates.delete(e.gamepad.index);
+            this.characterSelectIndex.delete(e.gamepad.index);
+            this.updateGamepadStatusUI();
+        });
+    }
+
+    startPolling() {
+        setInterval(() => this.poll(), 16);
+    }
+
+    poll() {
+        const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+        for (let i = 0; i < gamepads.length; i++) {
+            const gamepad = gamepads[i];
+            if (!gamepad) continue;
+            const prevStates = this.previousButtonStates.get(i) || new Array(20).fill(false);
+            const newStates = gamepad.buttons.map(b => b.pressed);
+            const pressedButtons = [];
+            for (let b = 0; b < newStates.length; b++) {
+                if (newStates[b] && !prevStates[b]) pressedButtons.push(b);
+            }
+            this.previousButtonStates.set(i, newStates);
+
+            if (this.game.state === GameState.LOBBY) {
+                this.handleLobbyInput(i, gamepad, pressedButtons);
+            } else if (this.game.state === GameState.CHARACTER_SELECT) {
+                this.handleCharacterSelectInput(i, gamepad, pressedButtons);
+            } else if (this.game.state === GameState.BATTLE && !this.game.isPaused) {
+                this.handleBattleInput(i, gamepad, pressedButtons);
+            }
+        }
+    }
+
+    handleLobbyInput(gamepadIndex, gamepad, pressedButtons) {
+        if (pressedButtons.includes(GAMEPAD_MAPPING.A_BUTTON) || pressedButtons.includes(GAMEPAD_MAPPING.START)) {
+            if (!this.playerGamepadMap.has(gamepadIndex)) {
+                const player = this.game.addGamepadPlayer(gamepadIndex);
+                if (player) this.playerGamepadMap.set(gamepadIndex, player.id);
+            }
+        }
+        if (pressedButtons.includes(GAMEPAD_MAPPING.B_BUTTON)) {
+            const playerId = this.playerGamepadMap.get(gamepadIndex);
+            if (playerId) {
+                this.game.removePlayer(playerId);
+                this.playerGamepadMap.delete(gamepadIndex);
+            }
+        }
+    }
+
+    handleCharacterSelectInput(gamepadIndex, gamepad, pressedButtons) {
+        const playerId = this.playerGamepadMap.get(gamepadIndex);
+        if (!playerId) return;
+        const player = this.game.players.find(p => p.id === playerId);
+        if (!player || player.isAI) return;
+        let idx = this.characterSelectIndex.get(gamepadIndex) || 0;
+        if (pressedButtons.includes(GAMEPAD_MAPPING.LB) || pressedButtons.includes(GAMEPAD_MAPPING.DPAD_LEFT)) {
+            idx = (idx - 1 + CHARACTERS.length) % CHARACTERS.length;
+        }
+        if (pressedButtons.includes(GAMEPAD_MAPPING.RB) || pressedButtons.includes(GAMEPAD_MAPPING.DPAD_RIGHT)) {
+            idx = (idx + 1) % CHARACTERS.length;
+        }
+        this.characterSelectIndex.set(gamepadIndex, idx);
+        this.game.selectCharacter(playerId, CHARACTERS[idx]);
+    }
+
+    handleBattleInput(gamepadIndex, gamepad, pressedButtons) {
+        const playerId = this.playerGamepadMap.get(gamepadIndex);
+        if (!playerId) return;
+        const player = this.game.players.find(p => p.id === playerId);
+        if (!player || player.isAI) return;
+
+        const deadzone = 0.3;
+        let vx = 0, vy = 0;
+        if (gamepad.axes.length >= 2) {
+            if (Math.abs(gamepad.axes[0]) > deadzone) vx = gamepad.axes[0];
+            if (Math.abs(gamepad.axes[1]) > deadzone) vy = gamepad.axes[1];
+        }
+        if (gamepad.buttons[GAMEPAD_MAPPING.DPAD_UP].pressed) vy = -1;
+        if (gamepad.buttons[GAMEPAD_MAPPING.DPAD_DOWN].pressed) vy = 1;
+        if (gamepad.buttons[GAMEPAD_MAPPING.DPAD_LEFT].pressed) vx = -1;
+        if (gamepad.buttons[GAMEPAD_MAPPING.DPAD_RIGHT].pressed) vx = 1;
+        if (vx !== 0 && vy !== 0) {
+            const len = Math.sqrt(vx*vx + vy*vy);
+            vx /= len; vy /= len;
+        }
+        player.vx = vx; player.vy = vy;
+
+        if (pressedButtons.includes(GAMEPAD_MAPPING.A_BUTTON)) this.game.playerAction(player);
+        if (pressedButtons.includes(GAMEPAD_MAPPING.X_BUTTON) && player.inventory.length > 0) {
+            this.game.useItem(player.id, 0);
+        }
+        if (pressedButtons.includes(GAMEPAD_MAPPING.Y_BUTTON) && this.game.state === GameState.BATTLE && !this.game.isPaused) {
+            this.game.openShop();
+        }
+        if (pressedButtons.includes(GAMEPAD_MAPPING.START)) this.game.pauseGame();
+    }
+
+    updateGamepadStatusUI() {
+        const el = document.getElementById('connected-gamepads');
+        if (!el) return;
+        const count = this.connectedGamepads.size;
+        if (count === 0) {
+            el.textContent = '无（连接手柄后按A键加入）';
+        } else {
+            const names = [];
+            this.connectedGamepads.forEach((gp, idx) => {
+                const inUse = this.playerGamepadMap.has(idx);
+                names.push(`#${idx + 1}${inUse ? '(已加入)' : ''}`);
+            });
+            el.textContent = names.join(', ');
+        }
+    }
+
+    hasAvailableGamepad() {
+        for (const [index] of this.connectedGamepads) {
+            if (!this.playerGamepadMap.has(index)) return index;
+        }
+        return -1;
+    }
+}
+
+// ============ 回放系统 ============
+class ReplaySystem {
+    constructor(game) {
+        this.game = game;
+        this.recordings = [];
+        this.frameBuffer = [];
+        this.maxFrames = 60 * 60 * 10;
+        this.replayState = {
+            isPlaying: false, isPaused: false, currentTime: 0,
+            frames: [], highlight: null
+        };
+        this.animationFrame = null;
+        this.lastReplayTime = 0;
+    }
+
+    startRecordingFrame() {
+        if (this.game.state !== GameState.BATTLE || this.game.isPaused) return;
+        const snapshot = {
+            time: this.game.timeRemaining,
+            scores: { red: this.game.scores.red, blue: this.game.scores.blue },
+            players: this.game.players.map(p => ({
+                id: p.id, team: p.team, x: p.x, y: p.y,
+                hasItem: p.hasItem ? { emoji: p.hasItem.emoji, name: p.hasItem.name || '' } : null
+            })),
+            stations: this.game.kitchenStations.map(s => ({
+                id: s.id, type: s.type, team: s.team, x: s.x, y: s.y,
+                isOnFire: s.isOnFire || false, isCooking: s.isCooking || false
+            })),
+            currentEvent: this.game.currentEvent
+        };
+        this.frameBuffer.push(snapshot);
+        if (this.frameBuffer.length > this.maxFrames) this.frameBuffer.shift();
+    }
+
+    captureHighlight(icon, text, eventType = 'general', eventData = null) {
+        const framesAround = 180;
+        const startIdx = Math.max(0, this.frameBuffer.length - framesAround);
+        const highlightFrames = this.frameBuffer.slice(startIdx);
+        const highlightId = `hl_${Date.now()}_${Math.random()}`;
+        const recording = {
+            id: highlightId, icon, text, eventType, eventData,
+            startScores: { red: this.game.scores.red, blue: this.game.scores.blue },
+            triggerTime: this.game.timeRemaining,
+            preFrames: JSON.parse(JSON.stringify(highlightFrames)),
+            postFrames: [], recordPostFrames: true, postFramesRemaining: 180
+        };
+        this.recordings.push(recording);
+        if (this.recordings.length > 10) this.recordings.shift();
+        return recording;
+    }
+
+    updatePostRecordings() {
+        this.recordings.forEach(rec => {
+            if (rec.recordPostFrames && rec.postFramesRemaining > 0) {
+                if (this.frameBuffer.length > 0) {
+                    rec.postFrames.push(JSON.parse(JSON.stringify(this.frameBuffer[this.frameBuffer.length - 1])));
+                }
+                rec.postFramesRemaining--;
+                if (rec.postFramesRemaining <= 0) rec.recordPostFrames = false;
+            }
+        });
+    }
+
+    getHighlightRecording(highlightId) {
+        return this.recordings.find(r => r.id === highlightId);
+    }
+
+    getAllHighlights() {
+        return this.recordings.map(r => ({ id: r.id, icon: r.icon, text: r.text, time: r.triggerTime }));
+    }
+
+    loadReplay(highlightId) {
+        const rec = this.getHighlightRecording(highlightId);
+        if (!rec) return false;
+        this.replayState.highlight = rec;
+        this.replayState.frames = [...rec.preFrames, ...rec.postFrames];
+        this.replayState.currentTime = 0;
+        this.replayState.isPlaying = false;
+        this.replayState.isPaused = true;
+        this.renderReplayUI();
+        this.renderReplayFrame(0);
+        return true;
+    }
+
+    play() {
+        if (this.replayState.frames.length === 0) return;
+        this.replayState.isPlaying = true;
+        this.replayState.isPaused = false;
+        this.lastReplayTime = performance.now();
+        this.animationLoop();
+    }
+
+    pause() {
+        this.replayState.isPlaying = false;
+        this.replayState.isPaused = true;
+        if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+    }
+
+    restart() {
+        this.replayState.currentTime = 0;
+        this.renderReplayFrame(0);
+        this.play();
+    }
+
+    seekTo(progress) {
+        const frameIndex = Math.floor((progress / 100) * (this.replayState.frames.length - 1));
+        this.replayState.currentTime = frameIndex / 60;
+        this.renderReplayFrame(frameIndex);
+        this.updateReplayProgress();
+    }
+
+    animationLoop() {
+        if (!this.replayState.isPlaying) return;
+        const now = performance.now();
+        const delta = (now - this.lastReplayTime) / 1000;
+        this.lastReplayTime = now;
+        this.replayState.currentTime += delta;
+        const totalDuration = this.replayState.frames.length / 60;
+        if (this.replayState.currentTime >= totalDuration) {
+            this.replayState.currentTime = totalDuration;
+            this.replayState.isPlaying = false;
+            this.replayState.isPaused = true;
+        }
+        const frameIndex = Math.min(Math.floor(this.replayState.currentTime * 60), this.replayState.frames.length - 1);
+        this.renderReplayFrame(frameIndex);
+        this.updateReplayProgress();
+        if (this.replayState.isPlaying) {
+            this.animationFrame = requestAnimationFrame(() => this.animationLoop());
+        }
+    }
+
+    renderReplayFrame(frameIndex) {
+        const frame = this.replayState.frames[frameIndex];
+        const canvas = document.getElementById('replay-canvas');
+        if (!canvas || !frame) return;
+        canvas.innerHTML = '';
+
+        frame.stations.forEach(station => {
+            const el = document.createElement('div');
+            el.className = 'replay-station';
+            el.style.left = `${(station.x / 610) * 100}%`;
+            el.style.top = `${(station.y / 450) * 100}%`;
+            let emoji = '';
+            switch(station.type) {
+                case 'ingredient': emoji = '🥬'; break;
+                case 'cutting': emoji = '🔪'; break;
+                case 'stove': emoji = station.isOnFire ? '🔥' : '🍳'; break;
+                case 'serving': emoji = '📋'; break;
+                case 'cleaning': emoji = '🧽'; break;
+                case 'trash': emoji = '🗑️'; break;
+            }
+            el.textContent = emoji;
+            if (station.isOnFire) {
+                el.style.background = 'rgba(255, 100, 100, 0.5)';
+            }
+            canvas.appendChild(el);
+        });
+
+        for (let i = 0; i <= frameIndex; i += 3) {
+            const trailFrame = this.replayState.frames[i];
+            if (!trailFrame) continue;
+            trailFrame.players.forEach(p => {
+                const trail = document.createElement('div');
+                trail.className = `replay-trail team-${p.team}`;
+                trail.style.left = `${(p.x / 610) * 100}%`;
+                trail.style.top = `${(p.y / 450) * 100}%`;
+                trail.style.opacity = 0.05 + (i / frameIndex) * 0.3;
+                canvas.appendChild(trail);
+            });
+        }
+
+        frame.players.forEach(p => {
+            const playerEl = this.game.players.find(gp => gp.id === p.id);
+            const el = document.createElement('div');
+            el.className = `replay-player team-${p.team}`;
+            el.style.left = `calc(${(p.x / 610) * 100}% - 12px)`;
+            el.style.top = `calc(${(p.y / 450) * 100}% - 12px)`;
+            const label = document.createElement('div');
+            label.className = 'replay-player-label';
+            label.textContent = playerEl ? playerEl.character?.emoji || '👤' : '👤';
+            el.appendChild(label);
+            if (p.hasItem && p.hasItem.emoji) {
+                const itemEl = document.createElement('div');
+                itemEl.style.position = 'absolute';
+                itemEl.style.top = '-22px';
+                itemEl.style.right = '-12px';
+                itemEl.style.fontSize = '14px';
+                itemEl.textContent = p.hasItem.emoji;
+                el.appendChild(itemEl);
+            }
+            canvas.appendChild(el);
+        });
+
+        if (frame.currentEvent) {
+            const marker = document.createElement('div');
+            marker.className = 'replay-event-marker';
+            marker.style.left = '50%';
+            marker.style.top = '10px';
+            marker.style.transform = 'translateX(-50%)';
+            const eventNames = { 'fire': '🔥 火警！', 'power_out': '💡 停电！', 'rat': '🐀 老鼠出没！' };
+            marker.textContent = eventNames[frame.currentEvent] || frame.currentEvent;
+            canvas.appendChild(marker);
+        }
+    }
+
+    renderReplayUI() {
+        const rec = this.replayState.highlight;
+        if (!rec) return;
+        document.getElementById('replay-title').textContent = `${rec.icon} ${rec.text}`;
+        document.getElementById('replay-event-info').textContent =
+            '💫 精彩时刻回放：红点/蓝点为玩家位置，半透明轨迹显示移动路径，亮点为事件区域';
+        const firstFrame = rec.preFrames[0];
+        if (firstFrame) {
+            document.getElementById('replay-red-score').textContent = firstFrame.scores.red;
+            document.getElementById('replay-blue-score').textContent = firstFrame.scores.blue;
+            document.getElementById('replay-time').textContent =
+                `${Math.floor(firstFrame.time / 60)}:${String(Math.floor(firstFrame.time % 60)).padStart(2, '0')}`;
+        }
+        this.updateReplayProgress();
+    }
+
+    updateReplayProgress() {
+        const totalDuration = this.replayState.frames.length / 60;
+        const progress = totalDuration > 0 ? (this.replayState.currentTime / totalDuration) * 100 : 0;
+        const slider = document.getElementById('replay-slider');
+        const progressEl = document.getElementById('replay-progress');
+        if (slider) slider.value = progress;
+        if (progressEl) {
+            progressEl.textContent =
+                `${progress.toFixed(0)}% (${this.replayState.currentTime.toFixed(1)}s / ${totalDuration.toFixed(1)}s)`;
+        }
+        const frameIndex = Math.min(Math.floor(this.replayState.currentTime * 60), this.replayState.frames.length - 1);
+        const frame = this.replayState.frames[frameIndex];
+        if (frame) {
+            document.getElementById('replay-red-score').textContent = frame.scores.red;
+            document.getElementById('replay-blue-score').textContent = frame.scores.blue;
+            document.getElementById('replay-time').textContent =
+                `${Math.floor(frame.time / 60)}:${String(Math.floor(frame.time % 60)).padStart(2, '0')}`;
+        }
+    }
+
+    destroy() {
+        if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+    }
+
+    clearAll() {
+        this.recordings = [];
+        this.frameBuffer = [];
+        this.destroy();
+    }
+}
+
+// ============ 主游戏类 ============
 class KitchenGame {
     constructor() {
         this.state = GameState.LOBBY;
+        this.isPaused = false;
+        this.isSpectating = false;
         this.players = [];
+        this.nextPlayerId = 1;
+        this.keyboardSchemeIndex = 0;
+        this.scores = { red: 0, blue: 0 };
+        this.timeRemaining = 120;
+        this.kitchenStations = [];
+        this.orders = [];
+        this.nextOrderId = 1;
+        this.gameLoop = null;
+        this.lastFrameTime = 0;
+        this.eventTimer = 0;
+        this.currentEvent = null;
+        this.eventDuration = 0;
+        this.currentEventDuration = 0;
         this.settings = {
             roundDuration: 120,
             teamSize: 2,
             winScore: 100,
             randomEvents: true
         };
-        this.scores = { red: 0, blue: 0 };
-        this.coins = { red: 0, blue: 0 };
-        this.timeRemaining = 120;
-        this.gameLoop = null;
-        this.lastTime = 0;
-        this.kitchenStations = [];
-        this.orders = [];
-        this.events = [];
-        this.highlights = [];
-        this.winStreak = { red: 0, blue: 0 };
-        this.currentEvent = null;
-        this.eventTimer = 0;
-        this.eventDuration = 0;
-        this.fallenIngredients = [];
+        this.shopSelectedTeam = 'red';
+        this.shopSelectedPlayerId = null;
         this.stats = {};
-        this.selectedCharacters = {};
-        this.todayRecipes = [];
-        this.isPaused = false;
-        this.isSpectating = false;
-        
-        this.init();
-    }
-
-    init() {
+        this.winStreak = { red: 0, blue: 0 };
+        this.pressedKeys = new Set();
+        this.gamepadManager = new GamepadManager(this);
+        this.replaySystem = new ReplaySystem(this);
         this.setupEventListeners();
-        this.renderLobby();
-        this.addInitialPlayers();
+        this.updateLobbyUI();
     }
 
     setupEventListeners() {
-        // 大厅按钮
-        document.getElementById('add-player-btn').addEventListener('click', () => this.addPlayer());
-        document.getElementById('add-ai-btn').addEventListener('click', () => this.addAIPlayer());
-        document.getElementById('start-game-btn').addEventListener('click', () => this.startCharacterSelect());
-        document.getElementById('rules-btn').addEventListener('click', () => this.showRules());
-        
-        // 设置选项
-        document.getElementById('round-duration').addEventListener('change', (e) => {
-            this.settings.roundDuration = parseInt(e.target.value);
-        });
-        document.getElementById('team-size').addEventListener('change', (e) => {
-            this.settings.teamSize = parseInt(e.target.value);
-            this.assignTeams();
-        });
-        document.getElementById('win-score').addEventListener('change', (e) => {
-            this.settings.winScore = parseInt(e.target.value);
-        });
-        document.getElementById('random-events').addEventListener('change', (e) => {
-            this.settings.randomEvents = e.target.checked;
-        });
-
-        // 角色选择
-        document.getElementById('back-to-lobby-btn').addEventListener('click', () => this.showScreen('lobby-screen'));
-        document.getElementById('confirm-characters-btn').addEventListener('click', () => this.startRecipePreview());
-
-        // 菜谱界面
-        document.getElementById('start-battle-btn').addEventListener('click', () => this.startBattle());
-
-        // 对战界面
-        document.getElementById('shop-btn').addEventListener('click', () => this.openShop());
-        document.getElementById('pause-btn').addEventListener('click', () => this.pauseGame());
-        document.getElementById('spectate-btn').addEventListener('click', () => this.toggleSpectate());
-
-        // 商店
-        document.getElementById('close-shop-btn').addEventListener('click', () => this.closeShop());
-
-        // 暂停
-        document.getElementById('resume-btn').addEventListener('click', () => this.resumeGame());
-        document.getElementById('quit-game-btn').addEventListener('click', () => this.quitToResult());
-
-        // 结算
-        document.getElementById('play-again-btn').addEventListener('click', () => this.playAgain());
-        document.getElementById('back-to-lobby-from-result-btn').addEventListener('click', () => this.backToLobby());
-
-        // 规则
-        document.getElementById('close-rules-btn').addEventListener('click', () => this.closeRules());
-
-        // 键盘事件
-        document.addEventListener('keydown', (e) => this.handleKeyDown(e));
-        document.addEventListener('keyup', (e) => this.handleKeyUp(e));
-    }
-
-    addInitialPlayers() {
-        this.addPlayer();
-        this.addPlayer();
-        this.assignTeams();
-    }
-
-    addPlayer(isAI = false) {
-        const playerNum = this.players.length + 1;
-        if (playerNum > 6) {
-            alert('最多支持6名玩家！');
-            return;
-        }
-
-        const controlScheme = CONTROL_SCHEMES[(playerNum - 1) % CONTROL_SCHEMES.length];
-        
-        const player = {
-            id: `player_${playerNum}`,
-            name: isAI ? `AI选手${playerNum}` : `玩家${playerNum}`,
-            isAI: isAI,
-            controlScheme: controlScheme,
-            character: null,
-            team: null,
-            x: 0,
-            y: 0,
-            vx: 0,
-            vy: 0,
-            speed: 150,
-            hasItem: null,
-            inventory: [],
-            effects: [],
-            isMoving: false,
-            stats: {
-                ordersCompleted: 0,
-                ingredientsChopped: 0,
-                dishesCooked: 0,
-                dishesServed: 0,
-                ingredientsGathered: 0,
-                messCreated: 0,
-                messCleaned: 0,
-                itemsUsed: 0,
-                offensiveItemsUsed: 0,
-                timesTargeted: 0,
-                distanceMoved: 0,
-                idleTime: 0
+        document.getElementById('add-player-btn').onclick = () => this.addKeyboardPlayer();
+        document.getElementById('add-gamepad-btn').onclick = () => {
+            const idx = this.gamepadManager.hasAvailableGamepad();
+            if (idx >= 0) {
+                const player = this.addGamepadPlayer(idx);
+                if (player) this.gamepadManager.playerGamepadMap.set(idx, player.id);
+            } else {
+                alert('没有可用的手柄，请先连接手柄并按A键');
             }
         };
+        document.getElementById('add-ai-btn').onclick = () => this.addAI();
+        document.getElementById('rules-btn').onclick = () => this.showScreen(GameState.RULES);
+        document.getElementById('start-game-btn').onclick = () => this.startCharacterSelect();
+        document.getElementById('close-rules-btn').onclick = () => this.showScreen(GameState.LOBBY);
+        document.getElementById('back-to-lobby-btn').onclick = () => this.backToLobby();
+        document.getElementById('confirm-characters-btn').onclick = () => this.startRecipePreview();
+        document.getElementById('start-battle-btn').onclick = () => this.startBattle();
+        document.getElementById('shop-btn').onclick = () => this.openShop();
+        document.getElementById('close-shop-btn').onclick = () => this.closeShop();
+        document.getElementById('shop-team-red').onclick = () => this.selectShopTeam('red');
+        document.getElementById('shop-team-blue').onclick = () => this.selectShopTeam('blue');
+        document.getElementById('pause-btn').onclick = () => this.pauseGame();
+        document.getElementById('spectate-btn').onclick = () => this.toggleSpectate();
+        document.getElementById('resume-btn').onclick = () => this.resumeGame();
+        document.getElementById('quit-game-btn').onclick = () => this.quitToLobby();
+        document.getElementById('play-again-btn').onclick = () => this.rematch();
+        document.getElementById('back-to-lobby-from-result-btn').onclick = () => this.quitToLobby();
+        document.getElementById('close-replay-btn').onclick = () => this.closeReplay();
+        document.getElementById('replay-play-btn').onclick = () => this.replaySystem.play();
+        document.getElementById('replay-pause-btn').onclick = () => this.replaySystem.pause();
+        document.getElementById('replay-restart-btn').onclick = () => this.replaySystem.restart();
+        document.getElementById('replay-slider').oninput = (e) => this.replaySystem.seekTo(parseFloat(e.target.value));
 
+        document.addEventListener('keydown', (e) => {
+            this.pressedKeys.add(e.code);
+            if (this.isSpectating) {
+                this.toggleSpectate();
+                return;
+            }
+            if (this.state === GameState.BATTLE && !this.isPaused) {
+                this.handleBattleKeyDown(e);
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            this.pressedKeys.delete(e.code);
+            if (this.state === GameState.BATTLE && !this.isPaused) {
+                this.handleBattleKeyUp(e);
+            }
+        });
+    }
+
+    showScreen(screenName) {
+        const modalScreens = [GameState.SHOP, GameState.RULES];
+        if (!modalScreens.includes(screenName) && screenName !== GameState.REPLAY) {
+            document.querySelectorAll('.screen:not(.modal-screen)').forEach(s => s.classList.remove('active'));
+        }
+        const map = {
+            [GameState.LOBBY]: 'lobby-screen',
+            [GameState.CHARACTER_SELECT]: 'character-select-screen',
+            [GameState.RECIPE_PREVIEW]: 'recipe-screen',
+            [GameState.BATTLE]: 'battle-screen',
+            [GameState.RESULT]: 'result-screen'
+        };
+        const modalMap = {
+            [GameState.SHOP]: 'shop-screen',
+            [GameState.RULES]: 'rules-screen'
+        };
+        if (map[screenName]) {
+            const el = document.getElementById(map[screenName]);
+            if (el) el.classList.add('active');
+        }
+        if (modalMap[screenName]) {
+            document.querySelectorAll('.modal-screen').forEach(m => m.classList.remove('active'));
+            const el = document.getElementById(modalMap[screenName]);
+            if (el) el.classList.add('active');
+        }
+        this.state = screenName;
+    }
+
+    addKeyboardPlayer() {
+        if (this.keyboardSchemeIndex >= CONTROL_SCHEMES.length) {
+            alert('键盘玩家已达上限（最多4人）');
+            return null;
+        }
+        const team = this.players.filter(p => p.team === 'red').length <=
+                     this.players.filter(p => p.team === 'blue').length ? 'red' : 'blue';
+        const scheme = CONTROL_SCHEMES[this.keyboardSchemeIndex];
+        const player = {
+            id: this.nextPlayerId++,
+            name: `玩家${this.keyboardSchemeIndex + 1}`,
+            team,
+            isAI: false,
+            controlType: 'keyboard',
+            controlScheme: scheme,
+            character: null,
+            x: team === 'red' ? 80 : 530,
+            y: 225,
+            vx: 0, vy: 0,
+            hasItem: null,
+            inventory: [],
+            coins: 10,
+            speedBoost: 0,
+            hasShield: false,
+            doubleScore: false,
+            distanceMoved: 0,
+            ordersCompleted: 0,
+            targetedCount: 0,
+            offensiveCount: 0,
+            idleTime: 0,
+            lastActionTime: 0
+        };
         this.players.push(player);
-        this.stats[player.id] = player.stats;
-        this.renderPlayersList();
-        
+        this.keyboardSchemeIndex++;
+        this.stats[player.id] = { orders: 0, cleanups: 0, messes: 0, distance: 0, idle: 0, targeted: 0, offensive: 0 };
+        this.updateLobbyUI();
         return player;
     }
 
-    addAIPlayer() {
-        const player = this.addPlayer(true);
-        this.assignTeams();
+    addGamepadPlayer(gamepadIndex) {
+        const team = this.players.filter(p => p.team === 'red').length <=
+                     this.players.filter(p => p.team === 'blue').length ? 'red' : 'blue';
+        const player = {
+            id: this.nextPlayerId++,
+            name: `手柄玩家${this.gamepadManager.connectedGamepads.size}`,
+            team,
+            isAI: false,
+            controlType: 'gamepad',
+            gamepadIndex,
+            character: null,
+            x: team === 'red' ? 80 : 530,
+            y: 225,
+            vx: 0, vy: 0,
+            hasItem: null,
+            inventory: [],
+            coins: 10,
+            speedBoost: 0,
+            hasShield: false,
+            doubleScore: false,
+            distanceMoved: 0,
+            ordersCompleted: 0,
+            targetedCount: 0,
+            offensiveCount: 0,
+            idleTime: 0,
+            lastActionTime: 0
+        };
+        this.players.push(player);
+        this.stats[player.id] = { orders: 0, cleanups: 0, messes: 0, distance: 0, idle: 0, targeted: 0, offensive: 0 };
+        this.updateLobbyUI();
+        this.gamepadManager.updateGamepadStatusUI();
+        return player;
+    }
+
+    addAI() {
+        const team = this.players.filter(p => p.team === 'red').length <=
+                     this.players.filter(p => p.team === 'blue').length ? 'red' : 'blue';
+        const aiChar = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
+        const player = {
+            id: this.nextPlayerId++,
+            name: `AI厨师${this.players.filter(p => p.isAI).length + 1}`,
+            team,
+            isAI: true,
+            controlType: 'ai',
+            character: aiChar,
+            x: team === 'red' ? 80 : 530,
+            y: 225,
+            vx: 0, vy: 0,
+            hasItem: null,
+            inventory: [],
+            coins: 10,
+            speedBoost: 0,
+            hasShield: false,
+            doubleScore: false,
+            aiTarget: null,
+            aiState: 'idle',
+            aiTimer: 0,
+            distanceMoved: 0,
+            ordersCompleted: 0
+        };
+        this.players.push(player);
+        this.stats[player.id] = { orders: 0, cleanups: 0, messes: 0, distance: 0, idle: 0, targeted: 0, offensive: 0 };
+        this.updateLobbyUI();
         return player;
     }
 
     removePlayer(playerId) {
-        const index = this.players.findIndex(p => p.id === playerId);
-        if (index > -1) {
-            this.players.splice(index, 1);
-            this.renderPlayersList();
-            this.assignTeams();
+        const idx = this.players.findIndex(p => p.id === playerId);
+        if (idx < 0) return;
+        const player = this.players[idx];
+        if (player.controlType === 'keyboard') this.keyboardSchemeIndex--;
+        if (player.controlType === 'gamepad') {
+            for (const [gpIdx, pId] of this.gamepadManager.playerGamepadMap) {
+                if (pId === playerId) this.gamepadManager.playerGamepadMap.delete(gpIdx);
+            }
+            this.gamepadManager.updateGamepadStatusUI();
         }
+        this.players.splice(idx, 1);
+        delete this.stats[playerId];
+        this.updateLobbyUI();
     }
 
-    assignTeams() {
-        const teamSize = this.settings.teamSize;
-        this.players.forEach((player, index) => {
-            player.team = (index < teamSize) ? 'red' : 'blue';
-        });
-        this.renderPlayersList();
-    }
-
-    renderPlayersList() {
-        const container = document.getElementById('players-list');
-        if (!container) return;
-        container.innerHTML = '';
-
-        this.players.forEach((player, index) => {
+    updateLobbyUI() {
+        const list = document.getElementById('players-list');
+        if (!list) return;
+        list.innerHTML = '';
+        this.players.forEach(player => {
             const card = document.createElement('div');
             card.className = `player-card team-${player.team}`;
+            const controlType = player.isAI ? '🤖 AI' : (player.controlType === 'gamepad' ? '🎮 手柄' : `⌨️ ${player.controlScheme?.name || '键盘'}`);
             card.innerHTML = `
-                <div class="player-avatar">${player.isAI ? '🤖' : '👤'}</div>
+                <div class="player-avatar">${player.character?.emoji || '👤'}</div>
                 <div class="player-info">
                     <div class="player-name">${player.name}</div>
-                    <div class="player-type">${player.isAI ? 'AI' : '键盘: ' + player.controlScheme.name}</div>
+                    <div class="player-type">${controlType} · ${player.team === 'red' ? '🔴 红队' : '🔵 蓝队'}</div>
                 </div>
-                <span class="team-badge ${player.team}">${player.team === 'red' ? '红队' : '蓝队'}</span>
                 <div class="player-controls">
-                    <button class="btn btn-small btn-secondary" onclick="game.removePlayer('${player.id}')">✕</button>
+                    <span class="team-badge ${player.team}">${player.team === 'red' ? '红' : '蓝'}</span>
+                    ${!player.isAI ? `<button class="btn btn-small btn-danger" data-remove="${player.id}">✕</button>` : ''}
                 </div>
             `;
-            container.appendChild(card);
+            list.appendChild(card);
         });
-    }
-
-    showScreen(screenId) {
-        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-        document.getElementById(screenId).classList.add('active');
-    }
-
-    showRules() {
-        document.getElementById('rules-screen').classList.add('active');
-    }
-
-    closeRules() {
-        document.getElementById('rules-screen').classList.remove('active');
+        list.querySelectorAll('[data-remove]').forEach(btn => {
+            btn.onclick = () => this.removePlayer(parseInt(btn.dataset.remove));
+        });
     }
 
     startCharacterSelect() {
@@ -306,1391 +750,934 @@ class KitchenGame {
             alert('至少需要2名玩家才能开始游戏！');
             return;
         }
-
-        // 给AI玩家随机选角色
-        this.players.filter(p => p.isAI && !p.character).forEach(p => {
-            p.character = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
+        const redCount = this.players.filter(p => p.team === 'red').length;
+        const blueCount = this.players.filter(p => p.team === 'blue').length;
+        if (redCount === 0 || blueCount === 0) {
+            alert('红队和蓝队都至少需要1名玩家！');
+            return;
+        }
+        this.settings.roundDuration = parseInt(document.getElementById('round-duration').value);
+        this.settings.teamSize = parseInt(document.getElementById('team-size').value);
+        this.settings.winScore = parseInt(document.getElementById('win-score').value);
+        this.settings.randomEvents = document.getElementById('random-events').checked;
+        this.players.forEach((p, i) => {
+            if (!p.character) p.character = CHARACTERS[i % CHARACTERS.length];
+            if (p.character?.skillType === 'shield_start') p.hasShield = true;
+            if (p.character?.skillType === 'extra_item' && p.inventory.length === 0) {
+                const randomItem = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+                p.inventory.push({ ...randomItem });
+            }
         });
-
-        // 给人类玩家默认角色
-        this.players.filter(p => !p.isAI && !p.character).forEach((p, i) => {
-            p.character = CHARACTERS[i % CHARACTERS.length];
-        });
-
-        this.showScreen('character-select-screen');
         this.renderCharacterSelect();
+        this.showScreen(GameState.CHARACTER_SELECT);
     }
 
     renderCharacterSelect() {
         const container = document.getElementById('character-select-content');
         container.innerHTML = '';
-
-        this.players.forEach((player, playerIndex) => {
-            const playerSection = document.createElement('div');
-            playerSection.className = 'player-select-section';
-            playerSection.style.marginBottom = '25px';
-            playerSection.innerHTML = `
-                <h3 style="color: ${player.team === 'red' ? '#ff6b6b' : '#4facfe'}; margin-bottom: 12px; font-size: 18px;">
-                    ${player.team === 'red' ? '🔴' : '🔵'} ${player.name} (${player.isAI ? 'AI自动选择' : '点击选择'})
+        this.players.forEach(player => {
+            const section = document.createElement('div');
+            section.style.marginBottom = '30px';
+            section.innerHTML = `
+                <h3 style="margin-bottom: 15px; color: ${player.team === 'red' ? '#eb3349' : '#4facfe'};">
+                    ${player.character?.emoji || '👤'} ${player.name} (${player.team === 'red' ? '🔴 红队' : '🔵 蓝队'})
                 </h3>
             `;
-
             const grid = document.createElement('div');
             grid.className = 'character-grid';
-
             CHARACTERS.forEach(char => {
-                const isSelected = player.character && player.character.id === char.id;
                 const card = document.createElement('div');
-                card.className = `character-card ${isSelected ? 'selected' : ''} ${player.isAI ? 'disabled' : ''}`;
+                const isSelected = player.character?.id === char.id;
+                const isDisabled = this.players.some(p => p.id !== player.id && p.character?.id === char.id);
+                card.className = `character-card${isSelected ? ' selected' : ''}${isDisabled ? ' disabled' : ''}`;
                 card.innerHTML = `
                     <div class="character-emoji">${char.emoji}</div>
                     <div class="character-name">${char.name}</div>
                     <div class="character-skill">${char.skill}</div>
                 `;
-                
-                if (!player.isAI) {
-                    card.addEventListener('click', () => {
-                        this.selectCharacter(player.id, char);
-                    });
+                if (!player.isAI && !isDisabled) {
+                    card.onclick = () => this.selectCharacter(player.id, char);
                 }
-                
                 grid.appendChild(card);
             });
-
-            playerSection.appendChild(grid);
-            container.appendChild(playerSection);
+            section.appendChild(grid);
+            container.appendChild(section);
         });
     }
 
     selectCharacter(playerId, character) {
         const player = this.players.find(p => p.id === playerId);
-        if (player && !player.isAI) {
-            player.character = character;
-            this.selectedCharacters[playerId] = character;
-            this.renderCharacterSelect();
-        }
+        if (!player || player.isAI) return;
+        if (this.players.some(p => p.id !== playerId && p.character?.id === character.id)) return;
+        player.character = character;
+        if (this.state === GameState.CHARACTER_SELECT) this.renderCharacterSelect();
+        this.updateLobbyUI();
     }
 
     startRecipePreview() {
-        const allSelected = this.players.every(p => p.character);
-        if (!allSelected) {
-            alert('请所有玩家选择角色！');
+        const unselected = this.players.filter(p => !p.character);
+        if (unselected.length > 0) {
+            alert('还有玩家没有选择角色！');
             return;
         }
-
-        this.showScreen('recipe-screen');
-        this.renderRecipes();
+        this.showScreen(GameState.RECIPE_PREVIEW);
+        this.renderRecipeList();
+        let prepTime = 10;
+        const timerEl = document.getElementById('recipe-timer');
+        timerEl.textContent = `准备时间: ${prepTime}`;
+        const prepTimer = setInterval(() => {
+            if (this.state !== GameState.RECIPE_PREVIEW) {
+                clearInterval(prepTimer);
+                return;
+            }
+            prepTime--;
+            timerEl.textContent = `准备时间: ${prepTime}`;
+            if (prepTime <= 0) {
+                clearInterval(prepTimer);
+                this.startBattle();
+            }
+        }, 1000);
     }
 
-    renderRecipes() {
-        const container = document.getElementById('recipe-list');
-        container.innerHTML = '';
-
-        const shuffled = [...RECIPES].sort(() => Math.random() - 0.5);
-        const todayRecipes = shuffled.slice(0, 4 + Math.floor(Math.random() * 3));
-        this.todayRecipes = todayRecipes;
-
-        todayRecipes.forEach(recipe => {
+    renderRecipeList() {
+        const list = document.getElementById('recipe-list');
+        list.innerHTML = '';
+        RECIPES.slice(0, 4).forEach(recipe => {
             const card = document.createElement('div');
             card.className = 'recipe-card';
-            
-            const ingredientsHtml = recipe.ingredients.map(ing => 
-                `<span class="ingredient-tag">${INGREDIENTS[ing].emoji} ${INGREDIENTS[ing].name}</span>`
-            ).join('');
-
+            const ingHtml = recipe.ingredients.map(id => {
+                const ing = INGREDIENTS[id];
+                return `<span class="ingredient-tag">${ing.emoji} ${ing.name}</span>`;
+            }).join('');
             card.innerHTML = `
                 <div class="recipe-icon">${recipe.emoji}</div>
                 <div class="recipe-info">
-                    <div class="recipe-name">${recipe.name}</div>
-                    <div class="recipe-ingredients">${ingredientsHtml}</div>
+                    <div class="recipe-name">${recipe.name} (${'⭐'.repeat(recipe.difficulty)})</div>
+                    <div class="recipe-ingredients">${ingHtml}</div>
+                    <div style="margin-top: 8px; font-size: 12px; color: #666;">
+                        🔪 切菜: ${recipe.cutTime}s · 🍳 烹饪: ${recipe.cookTime}s
+                    </div>
                 </div>
                 <div class="recipe-score">
                     <span class="score-value">${recipe.score}</span>
-                    <span class="score-label">分</span>
+                    <span class="score-label">分 · ${recipe.coins}💰</span>
                 </div>
             `;
-            container.appendChild(card);
+            list.appendChild(card);
         });
     }
 
     startBattle() {
-        this.showScreen('battle-screen');
-        this.state = GameState.BATTLE;
-        this.isPaused = false;
-        this.isSpectating = false;
-        
-        setTimeout(() => {
-            this.initBattle();
-        }, 100);
-    }
-
-    initBattle() {
-        const kitchenArea = document.getElementById('kitchen-area');
-        if (!kitchenArea) return;
-        kitchenArea.innerHTML = '';
-
-        // 重置分数和时间
-        this.scores = { red: 0, blue: 0 };
-        this.coins = { red: 30, blue: 30 };
         this.timeRemaining = this.settings.roundDuration;
-        this.orders = [];
-        this.highlights = [];
+        this.scores = { red: 0, blue: 0 };
         this.currentEvent = null;
         this.eventTimer = 15;
-        this.eventDuration = 0;
-        this.fallenIngredients = [];
-
-        // 重置玩家
+        this.replaySystem.clearAll();
+        this.orders = [];
+        this.kitchenStations = this.createKitchenStations();
         this.players.forEach(p => {
-            p.stats = {
-                ordersCompleted: 0,
-                ingredientsChopped: 0,
-                dishesCooked: 0,
-                dishesServed: 0,
-                ingredientsGathered: 0,
-                messCreated: 0,
-                messCleaned: 0,
-                itemsUsed: 0,
-                offensiveItemsUsed: 0,
-                timesTargeted: 0,
-                distanceMoved: 0,
-                idleTime: 0
-            };
+            p.x = p.team === 'red' ? 80 : 530;
+            p.y = 225;
+            p.vx = 0; p.vy = 0;
             p.hasItem = null;
-            p.inventory = [];
-            p.effects = [];
-            p.speed = 150;
-            p.vx = 0;
-            p.vy = 0;
-            
-            // 应用角色技能
-            if (p.character) {
-                switch(p.character.skillType) {
-                    case 'move_speed':
-                        p.speed = 150 * (1 + p.character.skillValue);
-                        break;
-                    case 'shield_start':
-                        p.effects.push({ type: 'shield', duration: -1 });
-                        break;
-                    case 'extra_item':
-                        const randomItem = ITEMS[Math.floor(Math.random() * ITEMS.length)];
-                        p.inventory.push({ ...randomItem });
-                        break;
-                }
-            }
+            p.speedBoost = 0;
+            p.doubleScore = false;
+            if (p.character?.skillType === 'shield_start') p.hasShield = true;
+            this.stats[p.id] = { orders: 0, cleanups: 0, messes: 0, distance: 0, idle: 0, targeted: 0, offensive: 0 };
         });
-
-        this.setupKitchenStations();
-        this.setupPlayers();
-        this.spawnInitialOrders();
+        ['red', 'blue'].forEach(team => {
+            for (let i = 0; i < 2; i++) this.addOrder(team);
+        });
+        this.showScreen(GameState.BATTLE);
+        this.renderKitchen();
         this.renderPlayerHUDs();
-        this.updateScoreDisplay();
-        this.updateTimerDisplay();
-
-        // 启动游戏循环
-        this.lastTime = performance.now();
-        this.gameLoop = requestAnimationFrame((t) => this.update(t));
+        this.renderOrders();
+        this.lastFrameTime = performance.now();
+        if (this.gameLoop) cancelAnimationFrame(this.gameLoop);
+        this.gameLoop = requestAnimationFrame((t) => this.gameUpdate(t));
     }
 
-    setupKitchenStations() {
-        const kitchenArea = document.getElementById('kitchen-area');
-        if (!kitchenArea) return;
-        
+    createKitchenStations() {
         const stations = [];
-
-        // 红队区域（左侧）
-        stations.push({ id: 'ingredient_red', type: 'ingredient', team: 'red', x: 20, y: 30, width: 70, height: 70, contents: [] });
-        stations.push({ id: 'cutting_red', type: 'cutting', team: 'red', x: 20, y: 120, width: 70, height: 70, contents: null, progress: 0, isCutting: false });
-        stations.push({ id: 'stove_red_1', type: 'stove', team: 'red', x: 20, y: 210, width: 70, height: 70, contents: null, progress: 0, isCooking: false, isOnFire: false, isFrozen: false, frozenTime: 0, fireTimer: 0 });
-        stations.push({ id: 'stove_red_2', type: 'stove', team: 'red', x: 20, y: 290, width: 70, height: 70, contents: null, progress: 0, isCooking: false, isOnFire: false, isFrozen: false, frozenTime: 0, fireTimer: 0 });
-        stations.push({ id: 'serving_red', type: 'serving', team: 'red', x: 110, y: 30, width: 70, height: 70, contents: [] });
-        stations.push({ id: 'cleaning_red', type: 'cleaning', team: 'red', x: 110, y: 120, width: 70, height: 70, dirtyDishes: 0, progress: 0, isCleaning: false });
-
-        // 蓝队区域（右侧）
-        stations.push({ id: 'ingredient_blue', type: 'ingredient', team: 'blue', x: 520, y: 30, width: 70, height: 70, contents: [] });
-        stations.push({ id: 'cutting_blue', type: 'cutting', team: 'blue', x: 520, y: 120, width: 70, height: 70, contents: null, progress: 0, isCutting: false });
-        stations.push({ id: 'stove_blue_1', type: 'stove', team: 'blue', x: 520, y: 210, width: 70, height: 70, contents: null, progress: 0, isCooking: false, isOnFire: false, isFrozen: false, frozenTime: 0, fireTimer: 0 });
-        stations.push({ id: 'stove_blue_2', type: 'stove', team: 'blue', x: 520, y: 290, width: 70, height: 70, contents: null, progress: 0, isCooking: false, isOnFire: false, isFrozen: false, frozenTime: 0, fireTimer: 0 });
-        stations.push({ id: 'serving_blue', type: 'serving', team: 'blue', x: 430, y: 30, width: 70, height: 70, contents: [] });
-        stations.push({ id: 'cleaning_blue', type: 'cleaning', team: 'blue', x: 430, y: 120, width: 70, height: 70, dirtyDishes: 0, progress: 0, isCleaning: false });
-
-        // 中间公共区域
-        stations.push({ id: 'trash', type: 'trash', team: 'neutral', x: 300, y: 170, width: 50, height: 50 });
-
-        this.kitchenStations = stations;
-        
-        // 初始化食材
-        this.refillIngredients('red');
-        this.refillIngredients('blue');
-
-        // 渲染工位
-        stations.forEach(station => {
-            const el = document.createElement('div');
-            el.id = `station-${station.id}`;
-            el.className = `kitchen-station ${station.type}`;
-            el.style.left = station.x + 'px';
-            el.style.top = station.y + 'px';
-            el.style.width = station.width + 'px';
-            el.style.height = station.height + 'px';
-            
-            let emoji = '';
-            switch(station.type) {
-                case 'ingredient': emoji = '🥬'; break;
-                case 'cutting': emoji = '🔪'; break;
-                case 'stove': emoji = '🍳'; break;
-                case 'serving': emoji = '📋'; break;
-                case 'cleaning': emoji = '🧽'; break;
-                case 'trash': emoji = '🗑️'; break;
-            }
-            el.innerHTML = `<span>${emoji}</span>`;
-            
-            kitchenArea.appendChild(el);
-        });
-
-        // 创建订单条
-        const orderBar = document.createElement('div');
-        orderBar.id = 'order-bar';
-        orderBar.className = 'order-bar';
-        orderBar.style.top = '10px';
-        kitchenArea.appendChild(orderBar);
-    }
-
-    refillIngredients(team) {
-        const station = this.kitchenStations.find(s => s.type === 'ingredient' && s.team === team);
-        if (station) {
-            station.contents = [];
-            const allIngredients = Object.keys(INGREDIENTS);
-            const selected = [...allIngredients].sort(() => Math.random() - 0.5).slice(0, 6);
-            selected.forEach(ing => {
-                station.contents.push({ id: ing, ...INGREDIENTS[ing], isChopped: false });
+        const ingredientIds = Object.keys(INGREDIENTS);
+        const ingredientEmojis = ['🥬', '🍅', '🥒', '🧅', '🥕', '🥩', '🍞', '🧀', '🍚', '🐟', '🥚', '🥔'];
+        for (let i = 0; i < 6; i++) {
+            stations.push({
+                id: `ing_${i}`,
+                type: 'ingredient',
+                x: 30 + (i % 3) * 70,
+                y: i < 3 ? 30 : 340,
+                ingredientId: ingredientIds[i % ingredientIds.length],
+                emoji: ingredientEmojis[i % ingredientEmojis.length]
             });
         }
+        stations.push({ id: 'cut_red', type: 'cutting', team: 'red', x: 200, y: 80, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
+        stations.push({ id: 'cut_blue', type: 'cutting', team: 'blue', x: 410, y: 80, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
+        stations.push({ id: 'stove_red1', type: 'stove', team: 'red', x: 180, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'stove_red2', type: 'stove', team: 'red', x: 280, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'stove_blue1', type: 'stove', team: 'blue', x: 330, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'stove_blue2', type: 'stove', team: 'blue', x: 430, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'serve_red', type: 'serving', team: 'red', x: 200, y: 340, hasDish: null });
+        stations.push({ id: 'serve_blue', type: 'serving', team: 'blue', x: 410, y: 340, hasDish: null });
+        stations.push({ id: 'clean_red', type: 'cleaning', team: 'red', x: 80, y: 220, isDirty: false, cleanProgress: 0 });
+        stations.push({ id: 'clean_blue', type: 'cleaning', team: 'blue', x: 530, y: 220, isDirty: false, cleanProgress: 0 });
+        stations.push({ id: 'trash_red', type: 'trash', team: 'red', x: 80, y: 340 });
+        stations.push({ id: 'trash_blue', type: 'trash', team: 'blue', x: 530, y: 340 });
+        return stations;
     }
 
-    setupPlayers() {
-        const kitchenArea = document.getElementById('kitchen-area');
-        if (!kitchenArea) return;
-        
-        this.players.forEach((player, index) => {
-            player.x = player.team === 'red' ? 60 : 500;
-            player.y = 180 + (index % 2) * 80;
-            player.vx = 0;
-            player.vy = 0;
-            player.isMoving = false;
-
-            const el = document.createElement('div');
-            el.id = `player-${player.id}`;
-            el.className = `player-character team-${player.team}`;
-            el.style.left = player.x + 'px';
-            el.style.top = player.y + 'px';
-            el.innerHTML = player.character ? player.character.emoji : '👤';
-            
-            kitchenArea.appendChild(el);
-        });
-    }
-
-    spawnInitialOrders() {
-        for (let i = 0; i < 2; i++) {
-            this.spawnOrder('red');
-            this.spawnOrder('blue');
-        }
-    }
-
-    spawnOrder(team) {
-        const recipe = this.todayRecipes[Math.floor(Math.random() * this.todayRecipes.length)];
+    addOrder(team) {
+        const availableRecipes = RECIPES.filter(r => !this.orders.some(o => o.team === team && o.recipe.id === r.id));
+        const recipe = availableRecipes.length > 0
+            ? availableRecipes[Math.floor(Math.random() * availableRecipes.length)]
+            : RECIPES[Math.floor(Math.random() * RECIPES.length)];
         const order = {
-            id: `order_${Date.now()}_${Math.random()}`,
-            team: team,
-            recipe: recipe,
-            timeRemaining: 30 + recipe.difficulty * 10,
-            maxTime: 30 + recipe.difficulty * 10,
-            isCompleted: false,
-            isUrgent: false
+            id: this.nextOrderId++,
+            team,
+            recipe,
+            timeRemaining: 45 + recipe.difficulty * 10,
+            maxTime: 45 + recipe.difficulty * 10,
+            completed: false
         };
         this.orders.push(order);
-        this.renderOrders();
+        return order;
     }
 
-    renderOrders() {
-        const orderBar = document.getElementById('order-bar');
-        if (!orderBar) return;
-        
-        orderBar.innerHTML = '';
-        
-        const activeOrders = this.orders.filter(o => !o.isCompleted);
-        activeOrders.forEach(order => {
-            const ticket = document.createElement('div');
-            ticket.className = `order-ticket team-${order.team} ${order.isUrgent ? 'urgent' : ''}`;
-            ticket.innerHTML = `
-                <div class="order-dish">${order.recipe.emoji}</div>
-                <div class="order-name">${order.recipe.name}</div>
-                <div class="order-timer">${Math.ceil(order.timeRemaining)}s</div>
-            `;
-            orderBar.appendChild(ticket);
+    renderKitchen() {
+        const area = document.getElementById('kitchen-area');
+        area.innerHTML = '';
+        this.kitchenStations.forEach(station => {
+            const el = document.createElement('div');
+            el.className = `kitchen-station ${station.type}`;
+            el.id = `station-${station.id}`;
+            el.style.left = `${station.x}px`;
+            el.style.top = `${station.y}px`;
+            if (station.team) el.classList.add(`team-${station.team}`);
+            this.updateStationVisual(el, station);
+            area.appendChild(el);
         });
+        this.players.forEach(player => {
+            const el = document.createElement('div');
+            el.className = `player-character team-${player.team}`;
+            el.id = `player-${player.id}`;
+            el.style.left = `${player.x}px`;
+            el.style.top = `${player.y}px`;
+            el.textContent = player.character?.emoji || '👤';
+            area.appendChild(el);
+        });
+        const orderBar = document.createElement('div');
+        orderBar.className = 'order-bar';
+        orderBar.id = 'order-bar';
+        area.appendChild(orderBar);
+    }
+
+    updateStationVisual(el, station) {
+        let content = '';
+        switch (station.type) {
+            case 'ingredient':
+                content = station.emoji;
+                break;
+            case 'cutting':
+                if (station.isCutting) {
+                    el.classList.add('cooking');
+                    const slots = this.renderIngredientSlots(station);
+                    content = `🔪${slots}<div class="station-progress"><div class="station-progress-bar" style="width:${(station.cutProgress / Math.max(station.cutTime, 0.01)) * 100}%"></div></div>`;
+                } else if (station.ingredients && station.ingredients.length > 0) {
+                    const slots = this.renderIngredientSlots(station);
+                    content = `🔪${slots}`;
+                } else {
+                    content = '🔪';
+                }
+                break;
+            case 'stove':
+                if (station.isOnFire) {
+                    el.classList.add('fire');
+                    content = '🔥';
+                } else if (station.isFrozen) {
+                    content = '🧊';
+                } else if (station.isCooking) {
+                    el.classList.add('cooking');
+                    const slots = this.renderIngredientSlots(station);
+                    content = `🍳${slots}<div class="station-progress"><div class="station-progress-bar" style="width:${(station.cookProgress / Math.max(station.cookTime, 0.01)) * 100}%"></div></div>`;
+                } else if (station.ingredients && station.ingredients.length > 0) {
+                    const slots = this.renderIngredientSlots(station);
+                    content = `🍳${slots}`;
+                } else {
+                    content = '🍳';
+                }
+                break;
+            case 'serving':
+                content = station.hasDish ? station.hasDish.emoji : '📋';
+                break;
+            case 'cleaning':
+                content = station.isDirty ? '🍽️' : '🧽';
+                if (station.isDirty && station.cleanProgress > 0) {
+                    content += `<div class="station-progress"><div class="station-progress-bar" style="width:${station.cleanProgress * 50}%"></div></div>`;
+                }
+                break;
+            case 'trash':
+                content = '🗑️';
+                break;
+        }
+        el.innerHTML = content;
+    }
+
+    renderIngredientSlots(station) {
+        let html = '<div style="position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;">';
+        const needed = station.targetRecipe ? station.targetRecipe.ingredients.length : 3;
+        for (let i = 0; i < needed; i++) {
+            const filled = station.ingredients && station.ingredients[i];
+            const emoji = filled ? (INGREDIENTS[station.ingredients[i]]?.emoji || '📦') : '';
+            html += `<div class="ingredient-slot ${filled ? 'filled' : ''}">${emoji}</div>`;
+        }
+        html += '</div>';
+        return html;
     }
 
     renderPlayerHUDs() {
         const container = document.getElementById('player-huds');
-        if (!container) return;
         container.innerHTML = '';
-
-        const cols = Math.min(this.players.length, 4);
-        container.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-
-        this.players.forEach((player) => {
+        this.players.forEach(player => {
             const hud = document.createElement('div');
             hud.className = `player-hud team-${player.team}`;
-            
-            const itemsHtml = player.inventory.slice(0, 3).map((item, i) => 
-                `<div class="hud-item" title="${item.name}" onclick="game.useItem('${player.id}', ${i})">
-                    ${item.emoji}
-                </div>`
+            const itemsHtml = player.inventory.slice(0, 4).map((item, idx) =>
+                `<div class="hud-item" data-player="${player.id}" data-item="${idx}" title="${item.name}">${item.emoji}</div>`
             ).join('');
-
             hud.innerHTML = `
-                <div class="hud-avatar">${player.character ? player.character.emoji : '👤'}</div>
+                <div class="hud-avatar">${player.character?.emoji || '👤'}</div>
                 <div class="hud-info">
                     <div class="hud-name">${player.name}</div>
                     <div class="hud-stats">
-                        <span class="hud-stat">📦 ${player.stats.ordersCompleted}</span>
-                        <span class="hud-stat">💰 ${this.coins[player.team]}</span>
+                        <span class="hud-stat">💰${player.coins}</span>
+                        <span class="hud-stat">📦${player.hasItem ? INGREDIENTS[player.hasItem.id]?.emoji || '🍽️' : '—'}</span>
+                        ${player.speedBoost > 0 ? '<span class="hud-stat">👟</span>' : ''}
+                        ${player.hasShield ? '<span class="hud-stat">🛡️</span>' : ''}
+                        ${player.doubleScore ? '<span class="hud-stat">⭐</span>' : ''}
                     </div>
                 </div>
-                <div class="hud-items">
-                    ${itemsHtml}
-                    ${player.hasItem ? `<div class="hud-item has-item" title="手持物品">${player.hasItem.emoji || '📦'}</div>` : ''}
-                </div>
+                <div class="hud-items">${itemsHtml}</div>
             `;
             container.appendChild(hud);
         });
+        container.querySelectorAll('.hud-item[data-item]').forEach(el => {
+            el.onclick = () => {
+                const pid = parseInt(el.dataset.player);
+                const iid = parseInt(el.dataset.item);
+                this.useItem(pid, iid);
+            };
+        });
     }
 
-    update(currentTime) {
-        if (this.state !== GameState.BATTLE || this.isPaused) {
-            if (this.state === GameState.BATTLE) {
-                this.gameLoop = requestAnimationFrame((t) => this.update(t));
+    renderOrders() {
+        const bar = document.getElementById('order-bar');
+        if (!bar) return;
+        bar.innerHTML = '';
+        this.orders.filter(o => !o.completed).forEach(order => {
+            const ticket = document.createElement('div');
+            ticket.className = `order-ticket team-${order.team}${order.timeRemaining < 15 ? ' urgent' : ''}`;
+            const ingHtml = order.recipe.ingredients.map(id => INGREDIENTS[id]?.emoji || '?').join('');
+            ticket.innerHTML = `
+                <div class="order-dish">${order.recipe.emoji}</div>
+                <div class="order-name">${order.recipe.name}</div>
+                <div>${ingHtml}</div>
+                <div class="order-timer">⏱️ ${Math.ceil(order.timeRemaining)}s</div>
+            `;
+            bar.appendChild(ticket);
+        });
+    }
+
+    handleBattleKeyDown(e) {
+        this.players.forEach(player => {
+            if (player.isAI || player.controlType !== 'keyboard' || !player.controlScheme) return;
+            const scheme = player.controlScheme;
+            if (e.code === scheme.action) { this.playerAction(player); e.preventDefault(); }
+            if (e.code === scheme.useItem && player.inventory.length > 0) { this.useItem(player.id, 0); e.preventDefault(); }
+        });
+        if (e.code === 'Escape') this.pauseGame();
+    }
+
+    handleBattleKeyUp(e) {
+    }
+
+    getPlayerVelocityFromKeys(player) {
+        if (!player.controlScheme || player.isAI) return { vx: 0, vy: 0 };
+        const scheme = player.controlScheme;
+        let vx = 0, vy = 0;
+        if (this.pressedKeys.has(scheme.up)) vy -= 1;
+        if (this.pressedKeys.has(scheme.down)) vy += 1;
+        if (this.pressedKeys.has(scheme.left)) vx -= 1;
+        if (this.pressedKeys.has(scheme.right)) vx += 1;
+        if (vx !== 0 && vy !== 0) {
+            const len = Math.sqrt(vx * vx + vy * vy);
+            vx /= len; vy /= len;
+        }
+        return { vx, vy };
+    }
+
+    getNearestStation(player) {
+        let nearest = null;
+        let minDist = 60;
+        for (const station of this.kitchenStations) {
+            const dx = (station.x + 40) - (player.x + 25);
+            const dy = (station.y + 40) - (player.y + 25);
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < minDist) {
+                minDist = dist;
+                nearest = station;
+            }
+        }
+        return nearest;
+    }
+
+    playerAction(player) {
+        const station = this.getNearestStation(player);
+        if (!station) return;
+        switch (station.type) {
+            case 'ingredient': this.pickupIngredient(player, station); break;
+            case 'cutting': this.interactCutting(player, station); break;
+            case 'stove': this.interactStove(player, station); break;
+            case 'serving': this.serveDish(player, station); break;
+            case 'cleaning': this.cleanStation(player, station); break;
+            case 'trash': this.trashItem(player, station); break;
+        }
+    }
+
+    pickupIngredient(player, station) {
+        if (player.hasItem) { this.showFloatingText(player.x, player.y, '手上已有物品', 'negative'); return; }
+        player.hasItem = { type: 'ingredient', id: station.ingredientId, emoji: station.emoji };
+        this.showFloatingText(player.x, player.y, `+${station.emoji}`, 'positive');
+    }
+
+    interactCutting(player, station) {
+        if (station.team !== player.team) { this.showFloatingText(player.x, player.y, '这是对方的切菜台！', 'negative'); return; }
+        if (station.isCutting) { this.showFloatingText(player.x, player.y, '正在切菜中...', 'negative'); return; }
+
+        if (!player.hasItem && station.ingredients.length > 0 && !station.isCutting) {
+            if (!station.targetRecipe) {
+                this.showFloatingText(player.x, player.y, '需要先放入食材！', 'negative');
+                return;
+            }
+            station.isCutting = true;
+            station.cutProgress = 0;
+            const speedBonus = player.character?.skillType === 'cut_speed' ? (1 - player.character.skillValue) : 1;
+            station.cutTime = station.targetRecipe.cutTime * speedBonus;
+            this.showFloatingText(player.x, player.y, '开始切菜！🔪', 'positive');
+            return;
+        }
+
+        if (player.hasItem && player.hasItem.type === 'ingredient') {
+            if (!station.targetRecipe) {
+                const matchingOrder = this.orders.find(o => o.team === player.team && !o.completed &&
+                    o.recipe.ingredients.includes(player.hasItem.id));
+                if (matchingOrder) {
+                    station.targetRecipe = matchingOrder.recipe;
+                    station.ingredients = [];
+                } else {
+                    this.showFloatingText(player.x, player.y, '没有需要这个食材的订单', 'negative');
+                    return;
+                }
+            }
+            const neededIngredients = station.targetRecipe.ingredients;
+            const nextNeededIdx = station.ingredients.length;
+            if (nextNeededIdx >= neededIngredients.length) {
+                this.showFloatingText(player.x, player.y, '食材已凑齐，开始切吧！', 'negative');
+                return;
+            }
+            if (player.hasItem.id !== neededIngredients[nextNeededIdx]) {
+                const ingName = INGREDIENTS[neededIngredients[nextNeededIdx]]?.name || neededIngredients[nextNeededIdx];
+                this.showFloatingText(player.x, player.y, `需要${ingName}！`, 'negative');
+                return;
+            }
+            station.ingredients.push(player.hasItem.id);
+            this.showFloatingText(player.x, player.y, `放入${player.hasItem.emoji}`, 'positive');
+            player.hasItem = null;
+            if (station.ingredients.length === neededIngredients.length) {
+                this.showFloatingText(station.x, station.y, '食材齐全！按操作开始切', 'positive');
             }
             return;
         }
 
-        const deltaTime = (currentTime - this.lastTime) / 1000;
-        this.lastTime = currentTime;
+        if (!player.hasItem) {
+            this.showFloatingText(player.x, player.y, '需要拿食材！', 'negative');
+        }
+    }
 
-        // 限制deltaTime防止跳帧
-        const dt = Math.min(deltaTime, 0.1);
+    interactStove(player, station) {
+        if (station.team !== player.team) { this.showFloatingText(player.x, player.y, '这是对方的炉灶！', 'negative'); return; }
+        if (station.isOnFire) {
+            station.isOnFire = false;
+            this.showFloatingText(player.x, player.y, '🔥已扑灭！', 'positive');
+            return;
+        }
+        if (station.isFrozen) { this.showFloatingText(player.x, player.y, '炉灶被冰冻了！', 'negative'); return; }
 
-        // 更新时间
+        if (player.hasItem && player.hasItem.type === 'cut_ingredients') {
+            if (station.isCooking || station.ingredients.length > 0) {
+                this.showFloatingText(player.x, player.y, '炉灶正在使用！', 'negative');
+                return;
+            }
+            station.targetRecipe = player.hasItem.recipe;
+            station.ingredients = [...player.hasItem.ingredients];
+            station.isCooking = true;
+            station.cookProgress = 0;
+            const speedBonus = player.character?.skillType === 'cook_speed' ? (1 - player.character.skillValue) : 1;
+            station.cookTime = station.targetRecipe.cookTime * speedBonus;
+            player.hasItem = null;
+            this.showFloatingText(player.x, player.y, '开始烹饪！🍳', 'positive');
+            return;
+        }
+
+        if (!player.hasItem && station.isCooking === false && station.targetRecipe && station.ingredients.length > 0) {
+            const speedBonus = player.character?.skillType === 'cook_speed' ? (1 - player.character.skillValue) : 1;
+            station.cookTime = station.targetRecipe.cookTime * speedBonus;
+            station.isCooking = true;
+            station.cookProgress = 0;
+            this.showFloatingText(player.x, player.y, '开始烹饪！🍳', 'positive');
+            return;
+        }
+
+        if (!player.hasItem && station.targetRecipe && !station.isCooking && station.ingredients.length === station.targetRecipe.ingredients.length) {
+            player.hasItem = { type: 'dish', recipe: station.targetRecipe, emoji: station.targetRecipe.emoji };
+            this.showFloatingText(player.x, player.y, `拿起${station.targetRecipe.emoji}`, 'positive');
+            station.ingredients = [];
+            station.targetRecipe = null;
+            const cleanStation = this.kitchenStations.find(s => s.type === 'cleaning' && s.team === player.team);
+            if (cleanStation) cleanStation.isDirty = true;
+            return;
+        }
+
+        if (player.hasItem && player.hasItem.type === 'ingredient') {
+            this.showFloatingText(player.x, player.y, '先去切菜台切配！', 'negative');
+            return;
+        }
+    }
+
+    serveDish(player, station) {
+        if (station.team !== player.team) { this.showFloatingText(player.x, player.y, '这是对方的出菜口！', 'negative'); return; }
+        if (!player.hasItem || player.hasItem.type !== 'dish') {
+            this.showFloatingText(player.x, player.y, '没有菜可上！', 'negative');
+            return;
+        }
+        const matchingOrder = this.orders.find(o =>
+            o.team === player.team && !o.completed && o.recipe.id === player.hasItem.recipe.id);
+        if (!matchingOrder) {
+            this.showFloatingText(player.x, player.y, '没有匹配的订单！', 'negative');
+            return;
+        }
+        matchingOrder.completed = true;
+        let scoreGain = player.hasItem.recipe.score;
+        const scoreBonus = player.character?.skillType === 'score_bonus' ? (1 + player.character.skillValue) : 1;
+        if (player.doubleScore) { scoreGain *= 2; player.doubleScore = false; }
+        scoreGain = Math.floor(scoreGain * scoreBonus);
+        const coinGain = player.hasItem.recipe.coins;
+        this.scores[player.team] += scoreGain;
+        player.coins += coinGain;
+        if (this.stats[player.id]) this.stats[player.id].orders++;
+        this.showFloatingText(player.x, player.y, `+${scoreGain}分 +${coinGain}💰`, 'positive');
+        this.replaySystem.captureHighlight('✅', `${player.name}完成${player.hasItem.recipe.name}！+${scoreGain}分`, 'serve', { playerId: player.id, score: scoreGain });
+        player.hasItem = null;
+        const teamOrders = this.orders.filter(o => o.team === player.team && !o.completed).length;
+        if (teamOrders < 3) this.addOrder(player.team);
+    }
+
+    cleanStation(player, station) {
+        if (station.team !== player.team) return;
+        if (!station.isDirty) { this.showFloatingText(player.x, player.y, '已经很干净了', 'negative'); return; }
+        const speedBonus = player.character?.skillType === 'clean_speed' ? (1 + player.character.skillValue) : 1;
+        station.cleanProgress += 0.5 * speedBonus;
+        if (station.cleanProgress >= 2) {
+            station.isDirty = false;
+            station.cleanProgress = 0;
+            if (this.stats[player.id]) this.stats[player.id].cleanups++;
+            this.showFloatingText(player.x, player.y, '清洁完成！🧽', 'positive');
+        }
+    }
+
+    trashItem(player, station) {
+        if (player.hasItem) {
+            player.hasItem = null;
+            this.showFloatingText(player.x, player.y, '已丢弃', 'negative');
+        }
+    }
+
+    gameUpdate(timestamp) {
+        if (this.state !== GameState.BATTLE || this.isPaused) {
+            this.gameLoop = requestAnimationFrame((t) => this.gameUpdate(t));
+            return;
+        }
+        const dt = Math.min((timestamp - this.lastFrameTime) / 1000, 0.1);
+        this.lastFrameTime = timestamp;
+
         this.timeRemaining -= dt;
         if (this.timeRemaining <= 0) {
             this.timeRemaining = 0;
             this.endBattle();
             return;
         }
-        this.updateTimerDisplay();
+        document.getElementById('battle-time').textContent =
+            `${Math.floor(this.timeRemaining / 60)}:${String(Math.floor(this.timeRemaining % 60)).padStart(2, '0')}`;
+        document.getElementById('red-score').textContent = this.scores.red;
+        document.getElementById('blue-score').textContent = this.scores.blue;
 
-        // 更新玩家
         this.updatePlayers(dt);
-
-        // 更新工位
         this.updateStations(dt);
-
-        // 更新订单
         this.updateOrders(dt);
-
-        // 更新随机事件
         this.updateEvents(dt);
+        this.updateAIs(dt);
+        this.replaySystem.startRecordingFrame();
+        this.replaySystem.updatePostRecordings();
+        this.updateVisuals();
 
-        // 更新效果
-        this.updateEffects(dt);
-
-        // 检查胜利条件
-        if (this.scores.red >= this.settings.winScore || this.scores.blue >= this.settings.winScore) {
-            this.endBattle();
-            return;
-        }
-
-        this.gameLoop = requestAnimationFrame((t) => this.update(t));
+        this.gameLoop = requestAnimationFrame((t) => this.gameUpdate(t));
     }
 
     updatePlayers(dt) {
-        const kitchenArea = document.getElementById('kitchen-area');
-        if (!kitchenArea) return;
-        
-        const areaWidth = kitchenArea.offsetWidth;
-        const areaHeight = kitchenArea.offsetHeight;
-
         this.players.forEach(player => {
-            if (player.isAI) {
-                this.updateAI(player, dt);
+            if (player.isAI) return;
+            let vx = player.vx, vy = player.vy;
+            if (player.controlType === 'keyboard') {
+                const vel = this.getPlayerVelocityFromKeys(player);
+                vx = vel.vx; vy = vel.vy;
             }
-
-            // 计算速度加成
-            let speedMultiplier = 1;
-            if (player.effects.some(e => e.type === 'speed_boost')) {
-                speedMultiplier *= 1.5;
-            }
-            if (this.currentEvent === 'power_out') {
-                speedMultiplier *= 0.6;
-            }
-
-            // 归一化速度向量
-            let vx = player.vx;
-            let vy = player.vy;
-            if (vx !== 0 && vy !== 0) {
-                const len = Math.sqrt(vx*vx + vy*vy);
-                vx /= len;
-                vy /= len;
-            }
-
-            // 移动
-            const moveX = vx * player.speed * speedMultiplier * dt;
-            const moveY = vy * player.speed * speedMultiplier * dt;
-
-            if (moveX !== 0 || moveY !== 0) {
-                player.x += moveX;
-                player.y += moveY;
-                player.stats.distanceMoved += Math.abs(moveX) + Math.abs(moveY);
-                player.isMoving = true;
+            const baseSpeed = player.character?.skillType === 'move_speed' ? 180 * (1 + player.character.skillValue) : 180;
+            const speed = player.speedBoost > 0 ? baseSpeed * 1.5 : baseSpeed;
+            const dx = vx * speed * dt;
+            const dy = vy * speed * dt;
+            player.x = Math.max(10, Math.min(560, player.x + dx));
+            player.y = Math.max(10, Math.min(400, player.y + dy));
+            if (player.speedBoost > 0) player.speedBoost = Math.max(0, player.speedBoost - dt);
+            if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+                if (this.stats[player.id]) this.stats[player.id].distance += Math.sqrt(dx * dx + dy * dy);
             } else {
-                player.stats.idleTime += dt;
-                player.isMoving = false;
-            }
-
-            // 边界检测
-            player.x = Math.max(0, Math.min(areaWidth - 50, player.x));
-            player.y = Math.max(0, Math.min(areaHeight - 50, player.y));
-
-            // 更新DOM
-            const el = document.getElementById(`player-${player.id}`);
-            if (el) {
-                el.style.left = player.x + 'px';
-                el.style.top = player.y + 'px';
-                
-                el.classList.toggle('speed-boost', player.effects.some(e => e.type === 'speed_boost'));
-                el.classList.toggle('shielded', player.effects.some(e => e.type === 'shield'));
-                el.classList.toggle('has-item', !!player.hasItem);
+                if (this.stats[player.id]) this.stats[player.id].idle += dt;
             }
         });
-    }
-
-    updateAI(player, dt) {
-        // 简单AI逻辑
-        let targetX = player.x;
-        let targetY = player.y;
-        let shouldAct = false;
-
-        if (!player.hasItem) {
-            // 没有物品 - 去食材区
-            const ingredientStation = this.kitchenStations.find(
-                s => s.type === 'ingredient' && s.team === player.team && s.contents.length > 0
-            );
-            if (ingredientStation) {
-                targetX = ingredientStation.x + ingredientStation.width/2 - 25;
-                targetY = ingredientStation.y + ingredientStation.height/2 - 25;
-                
-                const dist = this.distance(player.x + 25, player.y + 25, 
-                    ingredientStation.x + ingredientStation.width/2, 
-                    ingredientStation.y + ingredientStation.height/2);
-                
-                if (dist < 50) {
-                    shouldAct = true;
-                }
-            }
-        } else if (player.hasItem.ingredient && !player.hasItem.isChopped) {
-            // 有食材但没切 - 去切菜台
-            const cuttingStation = this.kitchenStations.find(
-                s => s.type === 'cutting' && s.team === player.team
-            );
-            if (cuttingStation && !cuttingStation.isCutting) {
-                targetX = cuttingStation.x + cuttingStation.width/2 - 25;
-                targetY = cuttingStation.y + cuttingStation.height/2 - 25;
-                
-                const dist = this.distance(player.x + 25, player.y + 25,
-                    cuttingStation.x + cuttingStation.width/2,
-                    cuttingStation.y + cuttingStation.height/2);
-                
-                if (dist < 50) {
-                    shouldAct = true;
-                }
-            }
-        } else if (player.hasItem.isChopped) {
-            // 切好了 - 去炉灶
-            const stove = this.kitchenStations.find(
-                s => s.type === 'stove' && s.team === player.team && !s.isCooking && !s.isOnFire
-            );
-            if (stove) {
-                targetX = stove.x + stove.width/2 - 25;
-                targetY = stove.y + stove.height/2 - 25;
-                
-                const dist = this.distance(player.x + 25, player.y + 25,
-                    stove.x + stove.width/2,
-                    stove.y + stove.height/2);
-                
-                if (dist < 50) {
-                    shouldAct = true;
-                }
-            }
-        } else if (player.hasItem.dish) {
-            // 有做好的菜 - 去上菜
-            const servingStation = this.kitchenStations.find(
-                s => s.type === 'serving' && s.team === player.team
-            );
-            if (servingStation) {
-                targetX = servingStation.x + servingStation.width/2 - 25;
-                targetY = servingStation.y + servingStation.height/2 - 25;
-                
-                const dist = this.distance(player.x + 25, player.y + 25,
-                    servingStation.x + servingStation.width/2,
-                    servingStation.y + servingStation.height/2);
-                
-                if (dist < 50) {
-                    shouldAct = true;
-                }
-            }
-        }
-
-        // 检查附近的炉灶是否着火了，优先去灭火
-        const fireStove = this.kitchenStations.find(s => {
-            if (s.type !== 'stove' || s.team !== player.team || !s.isOnFire) return false;
-            const dist = this.distance(player.x + 25, player.y + 25,
-                s.x + s.width/2, s.y + s.height/2);
-            return dist < 150;
-        });
-        
-        if (fireStove) {
-            targetX = fireStove.x + fireStove.width/2 - 25;
-            targetY = fireStove.y + fireStove.height/2 - 25;
-            
-            const dist = this.distance(player.x + 25, player.y + 25,
-                fireStove.x + fireStove.width/2,
-                fireStove.y + fireStove.height/2);
-            
-            if (dist < 50) {
-                shouldAct = true;
-            }
-        }
-
-        // 移动向目标
-        const dx = targetX - player.x;
-        const dy = targetY - player.y;
-        const dist = Math.sqrt(dx*dx + dy*dy);
-
-        if (dist > 5) {
-            player.vx = dx / dist;
-            player.vy = dy / dist;
-        } else {
-            player.vx = 0;
-            player.vy = 0;
-            
-            if (shouldAct && Math.random() < 0.05) {
-                this.playerAction(player);
-            }
-        }
-    }
-
-    distance(x1, y1, x2, y2) {
-        return Math.sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1));
     }
 
     updateStations(dt) {
         this.kitchenStations.forEach(station => {
-            // 更新切菜进度
+            const el = document.getElementById(`station-${station.id}`);
             if (station.type === 'cutting' && station.isCutting) {
-                let speed = 1;
-                const player = this.getPlayerAtStation(station);
-                if (player && player.character && player.character.skillType === 'cut_speed') {
-                    speed += player.character.skillValue;
-                }
-                station.progress += dt * speed;
-                
-                if (station.contents && station.progress >= (station.cutTime || station.contents.cutTime || 3)) {
-                    station.contents.isChopped = true;
+                station.cutProgress += dt;
+                if (station.cutProgress >= station.cutTime) {
                     station.isCutting = false;
-                    station.progress = 0;
+                    station.cutProgress = 0;
+                    this.showFloatingText(station.x, station.y, '切菜完成！', 'positive');
                 }
-                this.updateStationUI(station);
             }
-
-            // 更新烹饪进度
-            if (station.type === 'stove' && station.isCooking && !station.isFrozen) {
-                let speed = 1;
-                const player = this.getPlayerAtStation(station);
-                if (player && player.character && player.character.skillType === 'cook_speed') {
-                    speed += player.character.skillValue;
+            if (station.type === 'stove') {
+                if (station.isFrozen) {
+                    station.frozenTime -= dt;
+                    if (station.frozenTime <= 0) { station.isFrozen = false; station.frozenTime = 0; }
                 }
-                station.progress += dt * speed;
-
-                // 检查是否完成
-                if (station.contents && station.progress >= station.contents.cookTime) {
-                    station.contents.isCooked = true;
-                    station.isCooking = false;
-                    station.progress = 0;
-                    
-                    // 有概率起火
-                    if (Math.random() < 0.08 && this.settings.randomEvents) {
+                if (station.isCooking && !station.isFrozen) {
+                    station.cookProgress += dt;
+                    if (station.cookProgress >= station.cookTime) {
+                        station.isCooking = false;
+                        station.cookProgress = 0;
+                        this.showFloatingText(station.x, station.y, `${station.targetRecipe.emoji}做好了！`, 'positive');
+                    }
+                    if (Math.random() < 0.0005 && !station.isOnFire) {
                         station.isOnFire = true;
-                        station.fireTimer = 8;
+                        this.replaySystem.captureHighlight('🔥', `${station.team === 'red' ? '红队' : '蓝队'}炉灶起火！`, 'fire');
                     }
                 }
-
-                this.updateStationUI(station);
-            }
-
-            // 起火处理
-            if (station.type === 'stove' && station.isOnFire) {
-                station.fireTimer -= dt;
-                if (station.fireTimer <= 0) {
-                    station.isOnFire = false;
-                    station.contents = null;
-                    station.progress = 0;
-                    station.isCooking = false;
-                    this.addScore(station.team, -15);
-                    this.showFloatingText(station.x + station.width/2, station.y, '-15', 'negative');
-                }
-                this.updateStationUI(station);
-            }
-
-            // 冻结倒计时
-            if (station.type === 'stove' && station.isFrozen) {
-                station.frozenTime -= dt;
-                if (station.frozenTime <= 0) {
-                    station.isFrozen = false;
+                if (station.isOnFire) {
+                    if (Math.random() < 0.002) this.scores[station.team] = Math.max(0, this.scores[station.team] - 1);
                 }
             }
-
-            // 更新清洁进度
-            if (station.type === 'cleaning' && station.isCleaning) {
-                let speed = 1;
-                const player = this.getPlayerAtStation(station);
-                if (player && player.character && player.character.skillType === 'clean_speed') {
-                    speed += player.character.skillValue;
-                }
-                station.progress += dt * speed;
-
-                if (station.progress >= 2) {
-                    station.dirtyDishes = Math.max(0, station.dirtyDishes - 1);
-                    station.progress = 0;
-                    if (player) player.stats.messCleaned++;
-                    if (station.dirtyDishes === 0) {
-                        station.isCleaning = false;
-                    }
-                }
-                this.updateStationUI(station);
-            }
+            if (el) this.updateStationVisual(el, station);
         });
-    }
-
-    getPlayerAtStation(station) {
-        return this.players.find(p => {
-            const dx = (p.x + 25) - (station.x + station.width/2);
-            const dy = (p.y + 25) - (station.y + station.height/2);
-            return Math.sqrt(dx*dx + dy*dy) < 60;
-        });
-    }
-
-    updateStationUI(station) {
-        const el = document.getElementById(`station-${station.id}`);
-        if (!el) return;
-
-        let progressEl = el.querySelector('.station-progress');
-        const showProgress = 
-            (station.type === 'stove' && station.isCooking) || 
-            (station.type === 'cutting' && station.isCutting) ||
-            (station.type === 'cleaning' && station.isCleaning);
-
-        if (showProgress) {
-            if (!progressEl) {
-                progressEl = document.createElement('div');
-                progressEl.className = 'station-progress';
-                progressEl.innerHTML = '<div class="station-progress-bar"></div>';
-                el.appendChild(progressEl);
-            }
-            
-            const bar = progressEl.querySelector('.station-progress-bar');
-            let maxTime = 1;
-            if (station.type === 'stove' && station.contents) {
-                maxTime = station.contents.cookTime || 5;
-            } else if (station.type === 'cutting' && station.contents) {
-                maxTime = station.contents.cutTime || 3;
-            } else if (station.type === 'cleaning') {
-                maxTime = 2;
-            }
-            
-            const progress = Math.min(100, (station.progress / maxTime) * 100);
-            bar.style.width = progress + '%';
-        } else if (progressEl) {
-            progressEl.remove();
-        }
-
-        el.classList.toggle('cooking', station.isCooking && !station.isFrozen);
-        el.classList.toggle('fire', station.isOnFire);
     }
 
     updateOrders(dt) {
-        let ordersChanged = false;
-
+        let needRender = false;
         this.orders.forEach(order => {
-            if (order.isCompleted) return;
-
-            order.timeRemaining -= dt;
-            
-            if (order.timeRemaining <= 10 && !order.isUrgent) {
-                order.isUrgent = true;
-                ordersChanged = true;
-            }
-
-            if (order.timeRemaining <= 0) {
-                order.isCompleted = true;
-                const penalty = Math.floor(order.recipe.score * 0.5);
-                this.addScore(order.team, -penalty);
-                this.showFloatingText(300, 50, `-${penalty}`, 'negative');
-                ordersChanged = true;
-                
-                setTimeout(() => this.spawnOrder(order.team), 2000);
+            if (!order.completed) {
+                order.timeRemaining -= dt;
+                if (order.timeRemaining <= 0) {
+                    order.completed = true;
+                    this.scores[order.team] = Math.max(0, this.scores[order.team] - 5);
+                    this.showFloatingText(305, 80, `订单超时！-5分`, 'negative');
+                    if (this.orders.filter(o => o.team === order.team && !o.completed).length < 3) {
+                        this.addOrder(order.team);
+                    }
+                    needRender = true;
+                }
             }
         });
-
-        this.orders = this.orders.filter(o => !o.isCompleted || o.timeRemaining > -2);
-
-        if (ordersChanged) {
-            this.renderOrders();
-        }
+        if (needRender) this.renderOrders();
+        const activeOrders = this.orders.filter(o => !o.completed);
+        if (activeOrders.length > 0 && Math.random() < 0.01) this.renderOrders();
     }
 
     updateEvents(dt) {
         if (!this.settings.randomEvents) return;
-
-        this.eventTimer -= dt;
-
+        const banner = document.getElementById('event-banner');
         if (this.currentEvent) {
             this.eventDuration -= dt;
             if (this.eventDuration <= 0) {
-                this.endEvent();
+                this.currentEvent = null;
+                banner.classList.add('hidden');
+                document.getElementById('kitchen-area').classList.remove('power-out');
+                this.eventTimer = 15 + Math.random() * 10;
             }
-        } else if (this.eventTimer <= 0) {
-            this.triggerRandomEvent();
-            this.eventTimer = 20 + Math.random() * 25;
-        }
-    }
-
-    triggerRandomEvent() {
-        const events = ['fire', 'power_out', 'rat'];
-        const eventType = events[Math.floor(Math.random() * events.length)];
-
-        switch(eventType) {
-            case 'fire':
-                const stoves = this.kitchenStations.filter(s => s.type === 'stove' && !s.isOnFire && s.isCooking);
-                if (stoves.length > 0) {
-                    const stove = stoves[Math.floor(Math.random() * stoves.length)];
-                    stove.isOnFire = true;
-                    stove.fireTimer = 8;
-                    this.currentEvent = 'fire';
-                    this.eventDuration = 10;
-                    this.showEventBanner('🔥 火警！炉灶起火了！');
-                    setTimeout(() => this.hideEventBanner(), 3000);
+        } else {
+            this.eventTimer -= dt;
+            if (this.eventTimer <= 0) {
+                const events = ['fire', 'power_out', 'rat'];
+                const ev = events[Math.floor(Math.random() * events.length)];
+                this.currentEvent = ev;
+                this.eventDuration = 8;
+                const eventNames = { 'fire': '🔥 火警！小心炉灶起火！', 'power_out': '💡 停电！视野变暗！', 'rat': '🐀 老鼠出没！小心食材！' };
+                banner.textContent = eventNames[ev];
+                banner.classList.remove('hidden');
+                this.replaySystem.captureHighlight('⚠️', eventNames[ev], 'event');
+                if (ev === 'power_out') document.getElementById('kitchen-area').classList.add('power-out');
+                if (ev === 'fire') {
+                    const stoves = this.kitchenStations.filter(s => s.type === 'stove' && s.isCooking);
+                    if (stoves.length > 0) stoves[Math.floor(Math.random() * stoves.length)].isOnFire = true;
                 }
-                break;
-
-            case 'power_out':
-                this.currentEvent = 'power_out';
-                this.eventDuration = 6;
-                const kitchenArea = document.getElementById('kitchen-area');
-                if (kitchenArea) kitchenArea.classList.add('power-out');
-                this.showEventBanner('💡 停电了！视野变暗！');
-                setTimeout(() => this.hideEventBanner(), 3000);
-                break;
-
-            case 'rat':
-                this.currentEvent = 'rat';
-                this.eventDuration = 4;
-                this.spawnRat();
-                this.showEventBanner('🐀 老鼠出没！小心食材！');
-                setTimeout(() => this.hideEventBanner(), 3000);
-                break;
-        }
-    }
-
-    endEvent() {
-        const kitchenArea = document.getElementById('kitchen-area');
-        
-        switch(this.currentEvent) {
-            case 'fire':
-                this.kitchenStations.forEach(s => {
-                    if (s.type === 'stove' && s.isOnFire) {
-                        s.isOnFire = false;
-                        s.contents = null;
-                        s.progress = 0;
-                        s.isCooking = false;
-                    }
-                });
-                break;
-            case 'power_out':
-                if (kitchenArea) kitchenArea.classList.remove('power-out');
-                break;
-        }
-
-        this.currentEvent = null;
-        this.hideEventBanner();
-    }
-
-    spawnRat() {
-        const kitchenArea = document.getElementById('kitchen-area');
-        if (!kitchenArea) return;
-        
-        const rat = document.createElement('div');
-        rat.className = 'rat';
-        rat.innerHTML = '🐀';
-        rat.style.top = (100 + Math.random() * 150) + 'px';
-        kitchenArea.appendChild(rat);
-
-        setTimeout(() => {
-            if (this.fallenIngredients.length > 0) {
-                const stolen = this.fallenIngredients.pop();
-                this.addHighlight('🐀', `老鼠偷走了一份食材！`);
-            }
-            rat.remove();
-        }, 3000);
-    }
-
-    updateEffects(dt) {
-        this.players.forEach(player => {
-            player.effects = player.effects.filter(effect => {
-                if (effect.duration === -1) return true;
-                effect.duration -= dt;
-                return effect.duration > 0;
-            });
-        });
-    }
-
-    handleKeyDown(e) {
-        if (this.isSpectating) {
-            this.toggleSpectate();
-            return;
-        }
-
-        if (this.state !== GameState.BATTLE || this.isPaused) return;
-
-        this.players.forEach(player => {
-            if (player.isAI) return;
-            
-            const controls = player.controlScheme;
-            
-            if (e.code === controls.up) {
-                player.vy = -1;
-                e.preventDefault();
-            } else if (e.code === controls.down) {
-                player.vy = 1;
-                e.preventDefault();
-            } else if (e.code === controls.left) {
-                player.vx = -1;
-                e.preventDefault();
-            } else if (e.code === controls.right) {
-                player.vx = 1;
-                e.preventDefault();
-            } else if (e.code === controls.action) {
-                e.preventDefault();
-                this.playerAction(player);
-            } else if (e.code === controls.useItem && player.inventory.length > 0) {
-                e.preventDefault();
-                this.useItem(player.id, 0);
-            }
-        });
-
-        // ESC暂停
-        if (e.code === 'Escape') {
-            e.preventDefault();
-            if (this.state === GameState.BATTLE) {
-                this.pauseGame();
-            }
-        }
-    }
-
-    handleKeyUp(e) {
-        if (this.state !== GameState.BATTLE) return;
-
-        this.players.forEach(player => {
-            if (player.isAI) return;
-            
-            const controls = player.controlScheme;
-            
-            if (e.code === controls.up && player.vy < 0) {
-                player.vy = 0;
-            } else if (e.code === controls.down && player.vy > 0) {
-                player.vy = 0;
-            } else if (e.code === controls.left && player.vx < 0) {
-                player.vx = 0;
-            } else if (e.code === controls.right && player.vx > 0) {
-                player.vx = 0;
-            }
-        });
-    }
-
-    playerAction(player) {
-        // 检测玩家附近的工位
-        let nearbyStation = null;
-        let minDist = Infinity;
-
-        this.kitchenStations.forEach(s => {
-            const dx = (player.x + 25) - (s.x + s.width/2);
-            const dy = (player.y + 25) - (s.y + s.height/2);
-            const dist = Math.sqrt(dx*dx + dy*dy);
-            if (dist < 55 && dist < minDist) {
-                minDist = dist;
-                nearbyStation = s;
-            }
-        });
-
-        if (!nearbyStation) {
-            // 尝试拾取掉落的食材
-            const nearbyItemIndex = this.fallenIngredients.findIndex(item => {
-                const dx = player.x - item.x;
-                const dy = player.y - item.y;
-                return Math.sqrt(dx*dx + dy*dy) < 40;
-            });
-            
-            if (nearbyItemIndex > -1 && !player.hasItem) {
-                player.hasItem = this.fallenIngredients.splice(nearbyItemIndex, 1)[0];
-                this.renderPlayerHUDs();
-            }
-            return;
-        }
-
-        switch(nearbyStation.type) {
-            case 'ingredient':
-                this.handleIngredientStation(player, nearbyStation);
-                break;
-            case 'cutting':
-                this.handleCuttingStation(player, nearbyStation);
-                break;
-            case 'stove':
-                this.handleStove(player, nearbyStation);
-                break;
-            case 'serving':
-                this.handleServingStation(player, nearbyStation);
-                break;
-            case 'cleaning':
-                this.handleCleaningStation(player, nearbyStation);
-                break;
-            case 'trash':
-                this.handleTrash(player, nearbyStation);
-                break;
-        }
-        
-        this.renderPlayerHUDs();
-    }
-
-    handleIngredientStation(player, station) {
-        if (player.hasItem) return;
-        
-        if (station.contents.length > 0) {
-            const ingredient = station.contents.shift();
-            player.hasItem = { ...ingredient, ingredient: true };
-            player.stats.ingredientsGathered++;
-            
-            // 补充食材
-            setTimeout(() => {
-                if (station.contents.length < 6) {
-                    const allIngredients = Object.keys(INGREDIENTS);
-                    const randomIng = allIngredients[Math.floor(Math.random() * allIngredients.length)];
-                    station.contents.push({
-                        id: randomIng,
-                        ...INGREDIENTS[randomIng],
-                        isChopped: false
+                if (ev === 'rat') {
+                    this.players.forEach(p => {
+                        if (p.hasItem && p.hasItem.type === 'ingredient' && Math.random() < 0.3) {
+                            this.showFloatingText(p.x, p.y, '🐀 老鼠偷走了食材！', 'negative');
+                            p.hasItem = null;
+                        }
                     });
                 }
-            }, 8000);
-        }
-    }
-
-    handleCuttingStation(player, station) {
-        if (station.isCutting) return;
-
-        if (player.hasItem && player.hasItem.ingredient && !player.hasItem.isChopped) {
-            station.contents = { ...player.hasItem };
-            station.cutTime = player.hasItem.cutTime || 3;
-            station.isCutting = true;
-            station.progress = 0;
-            player.hasItem = null;
-            player.stats.ingredientsChopped++;
-        } else if (!player.hasItem && station.contents && station.contents.isChopped) {
-            player.hasItem = { ...station.contents };
-            station.contents = null;
-            station.isCutting = false;
-            station.progress = 0;
-        }
-    }
-
-    handleStove(player, station) {
-        // 先灭火
-        if (station.isOnFire) {
-            station.isOnFire = false;
-            station.fireTimer = 0;
-            this.addScore(player.team, 5);
-            this.showFloatingText(station.x + station.width/2, station.y, '+5', 'positive');
-            this.addHighlight('🔥', `${player.name} 扑灭了火灾！`);
-            return;
-        }
-
-        if (station.isFrozen) {
-            this.showFloatingText(player.x, player.y, '炉灶被冻结了！', 'negative');
-            return;
-        }
-
-        if (!station.isCooking && player.hasItem && player.hasItem.isChopped) {
-            // 找一个菜谱
-            const recipe = this.todayRecipes[Math.floor(Math.random() * this.todayRecipes.length)];
-            station.contents = {
-                ...recipe,
-                isCooked: false
-            };
-            station.isCooking = true;
-            station.progress = 0;
-            player.hasItem = null;
-            player.stats.dishesCooked++;
-        } else if (station.contents && station.contents.isCooked && !player.hasItem) {
-            player.hasItem = { ...station.contents, dish: true };
-            station.contents = null;
-            station.progress = 0;
-        }
-    }
-
-    handleServingStation(player, station) {
-        if (!player.hasItem || !player.hasItem.dish) return;
-
-        const dish = player.hasItem;
-        
-        // 检查是否有匹配的订单
-        const matchingOrder = this.orders.find(o => 
-            o.team === player.team && 
-            !o.isCompleted && 
-            o.recipe.id === dish.id
-        );
-
-        if (matchingOrder) {
-            matchingOrder.isCompleted = true;
-            
-            let score = dish.score;
-            let coinReward = dish.coins;
-
-            // 角色技能加成
-            if (player.character && player.character.skillType === 'score_bonus') {
-                score = Math.floor(score * (1 + player.character.skillValue));
             }
-
-            // 双倍分效果
-            const doubleIndex = player.effects.findIndex(e => e.type === 'double_score');
-            if (doubleIndex > -1) {
-                score *= 2;
-                player.effects.splice(doubleIndex, 1);
-                this.showFloatingText(player.x, player.y - 20, '双倍!', 'positive');
-            }
-
-            // 时间奖励
-            if (matchingOrder.timeRemaining > matchingOrder.maxTime * 0.5) {
-                score = Math.floor(score * 1.2);
-            }
-
-            this.addScore(player.team, score);
-            this.coins[player.team] += coinReward;
-            player.stats.ordersCompleted++;
-            player.stats.dishesServed++;
-            
-            this.showFloatingText(player.x, player.y, `+${score}`, 'positive');
-            this.addHighlight('✅', `${player.name} 完成了 ${dish.name}！+${score}分`);
-
-            player.hasItem = null;
-            
-            // 产生脏盘子
-            const cleaningStation = this.kitchenStations.find(
-                s => s.type === 'cleaning' && s.team === player.team
-            );
-            if (cleaningStation) {
-                cleaningStation.dirtyDishes++;
-                player.stats.messCreated++;
-            }
-
-            setTimeout(() => this.spawnOrder(player.team), 1500);
-            
-            this.renderOrders();
-        } else {
-            this.showFloatingText(player.x, player.y, '没有匹配订单!', 'negative');
         }
     }
 
-    handleCleaningStation(player, station) {
-        if (station.dirtyDishes > 0 && !station.isCleaning) {
-            station.isCleaning = true;
-            station.progress = 0;
+    updateAIs(dt) {
+        this.players.filter(p => p.isAI).forEach(ai => this.updateAI(ai, dt));
+    }
+
+    updateAI(ai, dt) {
+        ai.aiTimer -= dt;
+        const baseSpeed = ai.character?.skillType === 'move_speed' ? 150 * (1 + ai.character.skillValue) : 150;
+        if (!ai.aiTarget || ai.aiTimer <= 0) {
+            ai.aiTarget = this.pickAITarget(ai);
+            ai.aiTimer = 1 + Math.random() * 1.5;
+        }
+        if (ai.aiTarget) {
+            const dx = ai.aiTarget.x - ai.x;
+            const dy = ai.aiTarget.y - ai.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 45) {
+                this.playerAction(ai);
+                ai.aiTarget = null;
+            } else {
+                ai.x += (dx / dist) * baseSpeed * dt;
+                ai.y += (dy / dist) * baseSpeed * dt;
+            }
         }
     }
 
-    handleTrash(player, station) {
-        if (player.hasItem) {
-            player.hasItem = null;
-            player.stats.messCreated++;
+    pickAITarget(ai) {
+        if (!ai.hasItem) {
+            const myOrder = this.orders.find(o => o.team === ai.team && !o.completed);
+            if (myOrder) {
+                const cuttingStation = this.kitchenStations.find(s => s.type === 'cutting' && s.team === ai.team);
+                if (cuttingStation && cuttingStation.targetRecipe && cuttingStation.ingredients.length < cuttingStation.targetRecipe.ingredients.length && !cuttingStation.isCutting) {
+                    const nextIngId = cuttingStation.targetRecipe.ingredients[cuttingStation.ingredients.length];
+                    const ingStation = this.kitchenStations.find(s => s.type === 'ingredient' && s.ingredientId === nextIngId);
+                    if (ingStation) return { x: ingStation.x + 40, y: ingStation.y + 40 };
+                }
+                const firstIngId = myOrder.recipe.ingredients[0];
+                const ingStation = this.kitchenStations.find(s => s.type === 'ingredient' && s.ingredientId === firstIngId);
+                if (ingStation) return { x: ingStation.x + 40, y: ingStation.y + 40 };
+            }
+        } else if (ai.hasItem.type === 'ingredient') {
+            const cuttingStation = this.kitchenStations.find(s => s.type === 'cutting' && s.team === ai.team);
+            if (cuttingStation) return { x: cuttingStation.x + 40, y: cuttingStation.y + 40 };
         }
+        const cuttingStation = this.kitchenStations.find(s => s.type === 'cutting' && s.team === ai.team);
+        if (cuttingStation && cuttingStation.targetRecipe && !cuttingStation.isCutting &&
+            cuttingStation.ingredients.length === cuttingStation.targetRecipe.ingredients.length) {
+            return { x: cuttingStation.x + 40, y: cuttingStation.y + 40 };
+        }
+        if (ai.hasItem && ai.hasItem.type === 'cut_ingredients') {
+            const stove = this.kitchenStations.find(s => s.type === 'stove' && s.team === ai.team && !s.isCooking && s.ingredients.length === 0);
+            if (stove) return { x: stove.x + 40, y: stove.y + 40 };
+        }
+        const readyStove = this.kitchenStations.find(s => s.type === 'stove' && s.team === ai.team && s.targetRecipe && !s.isCooking && s.ingredients.length === s.targetRecipe.ingredients.length);
+        if (readyStove && !ai.hasItem) return { x: readyStove.x + 40, y: readyStove.y + 40 };
+        if (ai.hasItem && ai.hasItem.type === 'dish') {
+            const serving = this.kitchenStations.find(s => s.type === 'serving' && s.team === ai.team);
+            if (serving) return { x: serving.x + 40, y: serving.y + 40 };
+        }
+        const ingredient = this.kitchenStations.find(s => s.type === 'ingredient');
+        return ingredient ? { x: ingredient.x + 40, y: ingredient.y + 40 } : { x: 305, y: 225 };
+    }
+
+    updateVisuals() {
+        this.players.forEach(player => {
+            const el = document.getElementById(`player-${player.id}`);
+            if (el) {
+                el.style.left = `${player.x}px`;
+                el.style.top = `${player.y}px`;
+                el.classList.toggle('has-item', !!player.hasItem);
+                el.classList.toggle('speed-boost', player.speedBoost > 0);
+                el.classList.toggle('shielded', player.hasShield);
+            }
+        });
+        if (Math.random() < 0.2) this.renderPlayerHUDs();
+    }
+
+    showFloatingText(x, y, text, type = 'positive') {
+        const area = document.getElementById('kitchen-area');
+        if (!area) return;
+        const el = document.createElement('div');
+        el.className = `floating-text ${type}`;
+        el.style.left = `${x + 10}px`;
+        el.style.top = `${y - 10}px`;
+        el.textContent = text;
+        area.appendChild(el);
+        setTimeout(() => el.remove(), 1000);
     }
 
     useItem(playerId, itemIndex) {
         const player = this.players.find(p => p.id === playerId);
         if (!player || !player.inventory[itemIndex]) return;
-        if (this.state !== GameState.BATTLE || this.isPaused) return;
-
         const item = player.inventory[itemIndex];
-        player.stats.itemsUsed++;
-
-        switch(item.id) {
+        const enemyTeam = player.team === 'red' ? 'blue' : 'red';
+        switch (item.id) {
             case 'freeze_pot':
-                const opponentTeam = player.team === 'red' ? 'blue' : 'red';
-                const opponentStoves = this.kitchenStations.filter(
-                    s => s.type === 'stove' && s.team === opponentTeam
-                );
-                if (opponentStoves.length > 0) {
-                    const target = opponentStoves[Math.floor(Math.random() * opponentStoves.length)];
-                    
-                    // 检查对手是否有护盾
-                    const oppPlayers = this.players.filter(p => p.team === opponentTeam);
-                    let blocked = false;
-                    oppPlayers.forEach(p => {
-                        const shieldIndex = p.effects.findIndex(e => e.type === 'shield');
-                        if (shieldIndex > -1) {
-                            p.effects.splice(shieldIndex, 1);
-                            blocked = true;
-                            this.showFloatingText(p.x, p.y, '护盾抵挡!', 'positive');
-                        }
-                    });
-                    
-                    if (!blocked) {
-                        target.isFrozen = true;
-                        target.frozenTime = 3;
-                        oppPlayers.forEach(p => p.stats.timesTargeted++);
-                        this.showEventBanner(`🧊 ${player.name} 使用了冰冻锅！`);
-                        setTimeout(() => this.hideEventBanner(), 2000);
-                    }
-                    
-                    player.stats.offensiveItemsUsed++;
-                }
+                const enemyStoves = this.kitchenStations.filter(s => s.type === 'stove' && s.team === enemyTeam);
+                enemyStoves.forEach(s => { s.isFrozen = true; s.frozenTime = 3; });
+                this.replaySystem.captureHighlight('🧊', `${player.name}冰冻了${enemyTeam === 'red' ? '红队' : '蓝队'}的炉灶！`, 'item');
                 break;
-
             case 'speed_shoes':
-                player.effects.push({ type: 'speed_boost', duration: 5 });
-                this.showFloatingText(player.x, player.y, '加速!', 'positive');
+                player.speedBoost = 5;
                 break;
-
             case 'swap_order':
-                const opponentTeam2 = player.team === 'red' ? 'blue' : 'red';
-                const myOrders = this.orders.filter(o => o.team === player.team && !o.isCompleted);
-                const oppOrders = this.orders.filter(o => o.team === opponentTeam2 && !o.isCompleted);
-                
-                if (myOrders.length > 0 && oppOrders.length > 0) {
-                    const oppPlayers2 = this.players.filter(p => p.team === opponentTeam2);
-                    let blocked = false;
-                    oppPlayers2.forEach(p => {
-                        const shieldIndex = p.effects.findIndex(e => e.type === 'shield');
-                        if (shieldIndex > -1) {
-                            p.effects.splice(shieldIndex, 1);
-                            blocked = true;
-                        }
-                    });
-                    
-                    if (!blocked) {
-                        const myOrder = myOrders[Math.floor(Math.random() * myOrders.length)];
-                        const oppOrder = oppOrders[Math.floor(Math.random() * oppOrders.length)];
-                        
-                        const temp = myOrder.recipe;
-                        myOrder.recipe = oppOrder.recipe;
-                        oppOrder.recipe = temp;
-                        
-                        myOrder.timeRemaining = myOrder.maxTime;
-                        oppOrder.timeRemaining = oppOrder.maxTime;
-                        
-                        player.stats.offensiveItemsUsed++;
-                        oppPlayers2.forEach(p => p.stats.timesTargeted++);
-                        
-                        this.renderOrders();
-                        this.showEventBanner(`📋 ${player.name} 偷换了订单！`);
-                        setTimeout(() => this.hideEventBanner(), 2000);
-                    }
+                const myOrder = this.orders.find(o => o.team === player.team && !o.completed);
+                const enemyOrder = this.orders.find(o => o.team === enemyTeam && !o.completed);
+                if (myOrder && enemyOrder) {
+                    const temp = myOrder.recipe;
+                    myOrder.recipe = enemyOrder.recipe;
+                    enemyOrder.recipe = temp;
+                    this.renderOrders();
                 }
                 break;
-
             case 'clean_brush':
-                const cleanStations = this.kitchenStations.filter(
-                    s => s.type === 'cleaning' && s.team === player.team
-                );
-                cleanStations.forEach(s => {
-                    s.dirtyDishes = 0;
-                    s.isCleaning = false;
-                    s.progress = 0;
+                this.kitchenStations.filter(s => s.type === 'cleaning' && s.team === player.team).forEach(s => {
+                    s.isDirty = false; s.cleanProgress = 0;
                 });
-                player.stats.messCleaned += 3;
-                this.showFloatingText(player.x, player.y, '全部清洁!', 'positive');
                 break;
-
             case 'double_score':
-                player.effects.push({ type: 'double_score', duration: -1 });
-                this.showFloatingText(player.x, player.y, '双倍分准备!', 'positive');
+                player.doubleScore = true;
                 break;
-
             case 'shield':
-                player.effects.push({ type: 'shield', duration: -1 });
-                this.showFloatingText(player.x, player.y, '获得护盾!', 'positive');
+                player.hasShield = true;
                 break;
-
             case 'time_extend':
-                this.orders.filter(o => o.team === player.team && !o.isCompleted).forEach(o => {
+                this.orders.filter(o => o.team === player.team && !o.completed).forEach(o => {
                     o.timeRemaining += 10;
-                    o.isUrgent = false;
                 });
                 this.renderOrders();
-                this.showFloatingText(player.x, player.y, '+10秒!', 'positive');
                 break;
-
             case 'instant_cook':
-                const myStoves = this.kitchenStations.filter(
-                    s => s.type === 'stove' && s.team === player.team && s.isCooking
-                );
-                if (myStoves.length > 0) {
-                    const stove = myStoves[0];
-                    if (stove.contents) {
-                        stove.progress = stove.contents.cookTime;
-                        stove.contents.isCooked = true;
-                        stove.isCooking = false;
-                    }
-                    this.showFloatingText(player.x, player.y, '立即完成!', 'positive');
-                }
+                const cookingStove = this.kitchenStations.find(s => s.type === 'stove' && s.team === player.team && s.isCooking);
+                if (cookingStove) { cookingStove.cookProgress = cookingStove.cookTime; }
                 break;
         }
-
+        if (this.stats[player.id]) this.stats[player.id].offensive++;
         player.inventory.splice(itemIndex, 1);
+        this.showFloatingText(player.x, player.y, `使用${item.emoji}`, 'positive');
         this.renderPlayerHUDs();
     }
 
     openShop() {
-        if (this.state !== GameState.BATTLE) return;
-        this.pauseGame();
-        document.getElementById('shop-screen').classList.add('active');
+        this.isPaused = true;
+        this.showScreen(GameState.SHOP);
+        this.selectShopTeam(this.shopSelectedTeam);
         this.renderShop();
     }
 
     closeShop() {
-        document.getElementById('shop-screen').classList.remove('active');
-        this.resumeGame();
+        this.isPaused = false;
+        this.showScreen(GameState.BATTLE);
+    }
+
+    selectShopTeam(team) {
+        this.shopSelectedTeam = team;
+        document.getElementById('shop-team-red').classList.toggle('active', team === 'red');
+        document.getElementById('shop-team-blue').classList.toggle('active', team === 'blue');
+        const teamPlayers = this.players.filter(p => p.team === team && !p.isAI);
+        if (teamPlayers.length > 0) {
+            if (!teamPlayers.find(p => p.id === this.shopSelectedPlayerId)) {
+                this.shopSelectedPlayerId = teamPlayers[0].id;
+            }
+        } else {
+            this.shopSelectedPlayerId = null;
+        }
+        this.renderShop();
     }
 
     renderShop() {
+        const player = this.players.find(p => p.id === this.shopSelectedPlayerId);
+        if (player) {
+            document.getElementById('shop-coins-display').textContent = player.coins;
+            document.getElementById('shop-current-player').textContent = `${player.character?.emoji || '👤'} ${player.name}`;
+            const invHtml = player.inventory.length > 0
+                ? player.inventory.map(i => `${i.emoji}${i.name}`).join('、')
+                : '（空）';
+            document.getElementById('shop-player-inventory').textContent = invHtml;
+        } else {
+            document.getElementById('shop-coins-display').textContent = '0';
+            document.getElementById('shop-current-player').textContent = '-- 无可购买玩家 --';
+            document.getElementById('shop-player-inventory').textContent = '（空）';
+        }
         const container = document.getElementById('shop-items');
-        if (!container) return;
         container.innerHTML = '';
-
-        const firstPlayer = this.players.find(p => !p.isAI);
-        if (!firstPlayer) return;
-
-        document.getElementById('shop-coins-display').textContent = this.coins[firstPlayer.team];
-
+        const teamPlayerOptions = this.players.filter(p => p.team === this.shopSelectedTeam && !p.isAI);
+        if (teamPlayerOptions.length > 1) {
+            const selector = document.createElement('div');
+            selector.className = 'shop-player-select';
+            teamPlayerOptions.forEach(p => {
+                const opt = document.createElement('div');
+                opt.className = `player-option${p.id === this.shopSelectedPlayerId ? ' selected' : ''}`;
+                opt.textContent = `${p.character?.emoji || '👤'} ${p.name} (💰${p.coins})`;
+                opt.onclick = () => { this.shopSelectedPlayerId = p.id; this.renderShop(); };
+                selector.appendChild(opt);
+            });
+            container.appendChild(selector);
+        }
         ITEMS.forEach(item => {
             const card = document.createElement('div');
-            
-            let price = item.price;
-            if (firstPlayer.character && firstPlayer.character.skillType === 'shop_discount') {
-                price = Math.floor(price * (1 - firstPlayer.character.skillValue));
-            }
-            const canAfford = this.coins[firstPlayer.team] >= price;
-            
-            card.className = `shop-item ${canAfford ? '' : 'disabled'}`;
-            
+            const discount = player?.character?.skillType === 'shop_discount' ? (1 - player.character.skillValue) : 1;
+            const finalPrice = Math.floor(item.price * discount);
+            const canAfford = player && player.coins >= finalPrice;
+            const invFull = player && player.inventory.length >= 5;
+            const disabled = !player || !canAfford || invFull;
+            card.className = `shop-item${disabled ? ' disabled' : ''}`;
             card.innerHTML = `
                 <div class="shop-item-icon">${item.emoji}</div>
                 <div class="shop-item-name">${item.name}</div>
                 <div class="shop-item-desc">${item.description}</div>
-                <div class="shop-item-price">💰 ${price}</div>
+                <div class="shop-item-price">💰 ${finalPrice}</div>
             `;
-            
-            card.addEventListener('click', () => this.buyItem(item));
+            if (!disabled) {
+                card.onclick = () => this.buyItem(player, item, finalPrice);
+            }
             container.appendChild(card);
         });
     }
 
-    buyItem(item) {
-        const player = this.players.find(p => !p.isAI);
-        if (!player) return;
-
-        let price = item.price;
-        if (player.character && player.character.skillType === 'shop_discount') {
-            price = Math.floor(price * (1 - player.character.skillValue));
-        }
-
-        if (this.coins[player.team] >= price) {
-            if (player.inventory.length < 3) {
-                this.coins[player.team] -= price;
-                player.inventory.push({ ...item });
-                this.renderShop();
-                this.renderPlayerHUDs();
-            } else {
-                alert('道具栏已满！最多携带3个道具。');
-            }
-        }
-    }
-
-    addScore(team, amount) {
-        this.scores[team] = Math.max(0, this.scores[team] + amount);
-        this.updateScoreDisplay();
-    }
-
-    updateScoreDisplay() {
-        const redEl = document.getElementById('red-score');
-        const blueEl = document.getElementById('blue-score');
-        if (redEl) redEl.textContent = this.scores.red;
-        if (blueEl) blueEl.textContent = this.scores.blue;
-    }
-
-    updateTimerDisplay() {
-        const el = document.getElementById('battle-time');
-        if (!el) return;
-        const minutes = Math.floor(this.timeRemaining / 60);
-        const seconds = Math.floor(this.timeRemaining % 60);
-        el.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
-    showFloatingText(x, y, text, type = 'positive') {
-        const kitchenArea = document.getElementById('kitchen-area');
-        if (!kitchenArea) return;
-        
-        const floatEl = document.createElement('div');
-        floatEl.className = `floating-text ${type}`;
-        floatEl.textContent = text;
-        floatEl.style.left = x + 'px';
-        floatEl.style.top = y + 'px';
-        
-        kitchenArea.appendChild(floatEl);
-        
-        setTimeout(() => floatEl.remove(), 1000);
-    }
-
-    showEventBanner(text) {
-        const banner = document.getElementById('event-banner');
-        if (banner) {
-            banner.textContent = text;
-            banner.classList.remove('hidden');
-        }
-    }
-
-    hideEventBanner() {
-        const banner = document.getElementById('event-banner');
-        if (banner) {
-            banner.classList.add('hidden');
-        }
-    }
-
-    addHighlight(icon, text) {
-        this.highlights.push({ icon, text, time: this.timeRemaining });
-        if (this.highlights.length > 10) {
-            this.highlights.shift();
-        }
+    buyItem(player, item, price) {
+        if (player.coins < price) return;
+        if (player.inventory.length >= 5) return;
+        player.coins -= price;
+        player.inventory.push({ ...item });
+        this.showFloatingText(305, 225, `${player.name}购买了${item.emoji}`, 'positive');
+        this.renderShop();
     }
 
     pauseGame() {
+        if (this.state !== GameState.BATTLE) return;
         this.isPaused = true;
         document.getElementById('pause-modal').classList.add('active');
     }
@@ -1702,217 +1689,277 @@ class KitchenGame {
 
     toggleSpectate() {
         this.isSpectating = !this.isSpectating;
-        const overlay = document.getElementById('spectate-overlay');
-        if (overlay) {
-            overlay.classList.toggle('hidden', !this.isSpectating);
-        }
+        document.getElementById('spectate-overlay').classList.toggle('hidden', !this.isSpectating);
     }
 
-    quitToResult() {
-        this.isPaused = false;
+    backToLobby() {
+        this.players = [];
+        this.nextPlayerId = 1;
+        this.keyboardSchemeIndex = 0;
+        this.showScreen(GameState.LOBBY);
+        this.updateLobbyUI();
+    }
+
+    quitToLobby() {
+        if (this.gameLoop) cancelAnimationFrame(this.gameLoop);
         document.getElementById('pause-modal').classList.remove('active');
-        this.endBattle();
+        document.getElementById('spectate-overlay').classList.add('hidden');
+        this.isPaused = false;
+        this.isSpectating = false;
+        this.players = [];
+        this.nextPlayerId = 1;
+        this.keyboardSchemeIndex = 0;
+        this.gamepadManager.playerGamepadMap.clear();
+        this.gamepadManager.updateGamepadStatusUI();
+        this.showScreen(GameState.LOBBY);
+        this.updateLobbyUI();
     }
 
     endBattle() {
-        if (this.gameLoop) {
-            cancelAnimationFrame(this.gameLoop);
-            this.gameLoop = null;
-        }
-        
-        // 检查是否加时
-        if (this.scores.red === this.scores.blue && this.timeRemaining <= 0) {
-            this.timeRemaining = 30;
-            this.showEventBanner('🎊 加时赛！平分进入加时！');
-            setTimeout(() => {
-                this.hideEventBanner();
-                this.gameLoop = requestAnimationFrame((t) => this.update(t));
-            }, 2000);
-            return;
-        }
-
-        // 更新连胜
-        if (this.scores.red > this.scores.blue) {
-            this.winStreak.red++;
-            this.winStreak.blue = 0;
-        } else if (this.scores.blue > this.scores.red) {
-            this.winStreak.blue++;
-            this.winStreak.red = 0;
-        }
-
-        this.renderResult();
-        this.showScreen('result-screen');
+        if (this.gameLoop) cancelAnimationFrame(this.gameLoop);
+        const winner = this.scores.red > this.scores.blue ? 'red' : (this.scores.blue > this.scores.red ? 'blue' : 'tie');
+        if (winner === 'red') { this.winStreak.red++; this.winStreak.blue = 0; }
+        else if (winner === 'blue') { this.winStreak.blue++; this.winStreak.red = 0; }
+        else { this.winStreak.red = 0; this.winStreak.blue = 0; }
+        this.showResult(winner);
     }
 
-    renderResult() {
-        const winner = this.scores.red > this.scores.blue ? 'red' : (this.scores.blue > this.scores.red ? 'blue' : 'draw');
-        
-        document.getElementById('result-title').textContent = '🎉 比赛结束！';
-        document.getElementById('winner-display').textContent = 
-            winner === 'draw' ? '🤝 平局！' : 
-            (winner === 'red' ? '🔴 红队胜利！' : '🔵 蓝队胜利！');
-        
+    rematch() {
+        this.players.forEach(p => {
+            p.coins = 10;
+            p.inventory = [];
+            p.hasShield = p.character?.skillType === 'shield_start';
+            p.doubleScore = false;
+            p.speedBoost = 0;
+            p.hasItem = null;
+            if (p.character?.skillType === 'extra_item') {
+                const randomItem = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+                p.inventory.push({ ...randomItem });
+            }
+        });
+        this.startBattle();
+    }
+
+    showResult(winner) {
+        this.showScreen(GameState.RESULT);
+        const title = document.getElementById('result-title');
+        const winnerDisplay = document.getElementById('winner-display');
+        if (winner === 'red') { title.textContent = '🎉 红队获胜！'; winnerDisplay.textContent = '🔴 红队胜利！'; }
+        else if (winner === 'blue') { title.textContent = '🎉 蓝队获胜！'; winnerDisplay.textContent = '🔵 蓝队胜利！'; }
+        else { title.textContent = '🤝 平局！'; winnerDisplay.textContent = '势均力敌！'; }
         document.getElementById('red-final-score').textContent = this.scores.red;
         document.getElementById('blue-final-score').textContent = this.scores.blue;
 
-        // 玩家统计
-        this.renderPlayerStats('red');
-        this.renderPlayerStats('blue');
-
-        // 搞笑称号
-        this.renderAwards();
-
-        // 连胜信息
-        this.renderStreak();
-
-        // 精彩瞬间
-        this.renderHighlights();
-    }
-
-    renderPlayerStats(team) {
-        const container = document.getElementById(`${team}-players-stats`);
-        if (!container) return;
-        container.innerHTML = '';
-
-        const teamPlayers = this.players.filter(p => p.team === team);
-        teamPlayers.forEach(player => {
-            const row = document.createElement('div');
-            row.className = 'player-stat-row';
-            row.innerHTML = `
-                <div>
-                    <span style="margin-right: 8px;">${player.character ? player.character.emoji : '👤'}</span>
-                    <span class="player-stat-name">${player.name}</span>
-                </div>
-                <div class="player-stat-detail">
-                    完成 ${player.stats.ordersCompleted} 单 | 烹饪 ${player.stats.dishesCooked} 道
-                </div>
-            `;
-            container.appendChild(row);
+        ['red', 'blue'].forEach(team => {
+            const container = document.getElementById(`${team}-players-stats`);
+            container.innerHTML = '';
+            this.players.filter(p => p.team === team).forEach(p => {
+                const s = this.stats[p.id] || { orders: 0, cleanups: 0, distance: 0, idle: 0, offensive: 0 };
+                const row = document.createElement('div');
+                row.className = 'player-stat-row';
+                row.innerHTML = `
+                    <span class="player-stat-name">${p.character?.emoji || '👤'} ${p.name}</span>
+                    <span class="player-stat-detail">完成${s.orders}单 · 清洁${s.cleanups}次 · 💰${p.coins}</span>
+                `;
+                container.appendChild(row);
+            });
         });
+
+        this.renderAwards();
+        this.renderStreak();
+        this.renderHighlights();
     }
 
     renderAwards() {
         const container = document.getElementById('awards-list');
-        if (!container) return;
         container.innerHTML = '';
-
-        const awards = this.calculateAwards();
+        const playerStats = this.players.map(p => ({
+            player: p, stats: this.stats[p.id] || { orders: 0, cleanups: 0, messes: 0, distance: 0, idle: 0, targeted: 0, offensive: 0 }
+        }));
+        const awards = [
+            { id: 'most_orders', name: '⚡ 闪电厨师', get: () => playerStats.reduce((a, b) => (a.stats.orders || 0) > (b.stats.orders || 0) ? a : b) },
+            { id: 'most_clean', name: '✨ 洁癖达人', get: () => playerStats.reduce((a, b) => (a.stats.cleanups || 0) > (b.stats.cleanups || 0) ? a : b) },
+            { id: 'most_distance', name: '🏃 马拉松选手', get: () => playerStats.reduce((a, b) => (a.stats.distance || 0) > (b.stats.distance || 0) ? a : b) },
+            { id: 'most_idle', name: '😴 划水大师', get: () => playerStats.reduce((a, b) => (a.stats.idle || 0) > (b.stats.idle || 0) ? a : b) },
+            { id: 'most_offensive', name: '😈 搞破坏专家', get: () => playerStats.reduce((a, b) => (a.stats.offensive || 0) > (b.stats.offensive || 0) ? a : b) }
+        ];
         awards.forEach(award => {
-            const badge = document.createElement('div');
-            badge.className = 'award-badge';
-            badge.textContent = award;
-            container.appendChild(badge);
+            try {
+                const winner = award.get();
+                if (winner) {
+                    const badge = document.createElement('span');
+                    badge.className = 'award-badge';
+                    badge.textContent = `${award.name} - ${winner.player.name}`;
+                    container.appendChild(badge);
+                }
+            } catch (e) {}
         });
-    }
-
-    calculateAwards() {
-        const awards = [];
-        
-        // 找各个统计项的极值
-        const sortedByOrders = [...this.players].sort((a, b) => b.stats.ordersCompleted - a.stats.ordersCompleted);
-        if (sortedByOrders[0].stats.ordersCompleted > 0) {
-            awards.push(`⚡ 闪电厨师 - ${sortedByOrders[0].name}`);
+        if (container.children.length === 0) {
+            container.innerHTML = '<span style="color:#888;">暂无称号数据</span>';
         }
-        
-        const sortedByMess = [...this.players].sort((a, b) => b.stats.messCreated - a.stats.messCreated);
-        if (sortedByMess[0].stats.messCreated > 0) {
-            awards.push(`🌪️ 混乱制造机 - ${sortedByMess[0].name}`);
-        }
-
-        const sortedByClean = [...this.players].sort((a, b) => b.stats.messCleaned - a.stats.messCleaned);
-        if (sortedByClean[0].stats.messCleaned > 0) {
-            awards.push(`✨ 洁癖达人 - ${sortedByClean[0].name}`);
-        }
-
-        const sortedByTargeted = [...this.players].sort((a, b) => b.stats.timesTargeted - a.stats.timesTargeted);
-        if (sortedByTargeted[0].stats.timesTargeted > 0) {
-            awards.push(`🎯 靶子选手 - ${sortedByTargeted[0].name}`);
-        }
-
-        const sortedByOffensive = [...this.players].sort((a, b) => b.stats.offensiveItemsUsed - a.stats.offensiveItemsUsed);
-        if (sortedByOffensive[0].stats.offensiveItemsUsed > 0) {
-            awards.push(`😈 搞破坏专家 - ${sortedByOffensive[0].name}`);
-        }
-
-        const sortedByIdle = [...this.players].sort((a, b) => b.stats.idleTime - a.stats.idleTime);
-        if (sortedByIdle[0].stats.idleTime > 5) {
-            awards.push(`😴 划水大师 - ${sortedByIdle[0].name}`);
-        }
-
-        const sortedByDistance = [...this.players].sort((a, b) => b.stats.distanceMoved - a.stats.distanceMoved);
-        if (sortedByDistance[0].stats.distanceMoved > 100) {
-            awards.push(`🏃 马拉松选手 - ${sortedByDistance[0].name}`);
-        }
-
-        return awards.slice(0, 5);
     }
 
     renderStreak() {
-        const container = document.getElementById('streak-info');
-        if (!container) return;
-        
-        const winner = this.scores.red > this.scores.blue ? 'red' : 'blue';
-        const streak = this.winStreak[winner];
-        
-        if (streak > 1) {
-            const bonus = Math.min(streak * 10, 50);
-            container.innerHTML = `
-                <p>🏆 <span class="streak-number">${streak}</span> 连胜！</p>
-                <p style="font-size: 14px; opacity: 0.8; margin-top: 5px;">下局金币奖励 +${bonus}%</p>
-            `;
+        const el = document.getElementById('streak-info');
+        const maxStreak = Math.max(this.winStreak.red, this.winStreak.blue);
+        if (maxStreak > 0) {
+            const team = this.winStreak.red >= this.winStreak.blue ? '🔴 红队' : '🔵 蓝队';
+            const bonus = Math.min(maxStreak * 10, 50);
+            el.innerHTML = `🔥 ${team}连胜 <span class="streak-number">${maxStreak}</span> 场！下局金币奖励 +${bonus}%`;
         } else {
-            container.innerHTML = '<p style="opacity: 0.6;">连胜记录等待刷新...</p>';
+            el.textContent = '开始你的连胜之旅吧！';
         }
     }
 
     renderHighlights() {
         const container = document.getElementById('highlights-list');
-        if (!container) return;
         container.innerHTML = '';
-
-        const showHighlights = this.highlights.slice(-5).reverse();
-        showHighlights.forEach(h => {
+        const highlights = this.replaySystem.getAllHighlights();
+        if (highlights.length === 0) {
+            container.innerHTML = '<div class="highlight-item"><span class="highlight-icon">—</span><span class="highlight-text">暂无精彩瞬间</span></div>';
+            return;
+        }
+        highlights.slice().reverse().forEach(hl => {
             const item = document.createElement('div');
-            item.className = 'highlight-item';
+            item.className = 'highlight-item replayable';
+            const timeStr = `${Math.floor(hl.time / 60)}:${String(Math.floor(hl.time % 60)).padStart(2, '0')}`;
             item.innerHTML = `
-                <span class="highlight-icon">${h.icon}</span>
-                <span class="highlight-text">${h.text}</span>
+                <span class="highlight-icon">${hl.icon}</span>
+                <span class="highlight-text">${hl.text}</span>
+                <span style="color:#888; font-size:12px;">⏱️${timeStr}</span>
             `;
+            item.onclick = () => this.openReplay(hl.id);
             container.appendChild(item);
         });
+    }
 
-        if (showHighlights.length === 0) {
-            container.innerHTML = '<p style="opacity: 0.6; text-align: center;">暂无精彩瞬间</p>';
+    openReplay(highlightId) {
+        if (!this.replaySystem.loadReplay(highlightId)) {
+            alert('回放数据不存在');
+            return;
         }
+        document.getElementById('replay-modal').classList.remove('hidden');
+        document.getElementById('replay-modal').classList.add('active');
     }
 
-    playAgain() {
-        // 应用连胜金币奖励
-        const winner = this.scores.red > this.scores.blue ? 'red' : 'blue';
-        const streak = this.winStreak[winner];
-        if (streak > 1) {
-            const bonus = Math.min(streak * 10, 50);
-            // 可以在这里添加金币奖励逻辑
-        }
-
-        this.showScreen('battle-screen');
-        this.state = GameState.BATTLE;
-        this.isPaused = false;
-        setTimeout(() => this.initBattle(), 100);
-    }
-
-    backToLobby() {
-        this.state = GameState.LOBBY;
-        this.showScreen('lobby-screen');
-    }
-
-    renderLobby() {
-        // 大厅已在HTML中渲染，这里可以添加额外逻辑
+    closeReplay() {
+        this.replaySystem.pause();
+        document.getElementById('replay-modal').classList.add('hidden');
+        document.getElementById('replay-modal').classList.remove('active');
     }
 }
 
-// 启动游戏
-let game;
-document.addEventListener('DOMContentLoaded', () => {
-    game = new KitchenGame();
+// 修复切菜完成后玩家可以拿起切好的食材
+KitchenGame.prototype.updateStations = function(dt) {
+    this.kitchenStations.forEach(station => {
+        const el = document.getElementById(`station-${station.id}`);
+        if (station.type === 'cutting' && station.isCutting) {
+            station.cutProgress += dt;
+            if (station.cutProgress >= station.cutTime) {
+                station.isCutting = false;
+                station.cutProgress = 0;
+                station.cutComplete = true;
+                this.showFloatingText(station.x, station.y, '切菜完成！', 'positive');
+            }
+        }
+        if (station.type === 'stove') {
+            if (station.isFrozen) {
+                station.frozenTime -= dt;
+                if (station.frozenTime <= 0) { station.isFrozen = false; station.frozenTime = 0; }
+            }
+            if (station.isCooking && !station.isFrozen) {
+                station.cookProgress += dt;
+                if (station.cookProgress >= station.cookTime) {
+                    station.isCooking = false;
+                    station.cookProgress = 0;
+                    this.showFloatingText(station.x, station.y, `${station.targetRecipe.emoji}做好了！`, 'positive');
+                }
+                if (Math.random() < 0.0005 && !station.isOnFire) {
+                    station.isOnFire = true;
+                    this.replaySystem.captureHighlight('🔥', `${station.team === 'red' ? '红队' : '蓝队'}炉灶起火！`, 'fire');
+                }
+            }
+            if (station.isOnFire) {
+                if (Math.random() < 0.002) this.scores[station.team] = Math.max(0, this.scores[station.team] - 1);
+            }
+        }
+        if (el) this.updateStationVisual(el, station);
+    });
+};
+
+KitchenGame.prototype.interactCutting = function(player, station) {
+    if (station.team !== player.team) { this.showFloatingText(player.x, player.y, '这是对方的切菜台！', 'negative'); return; }
+    if (station.isCutting) { this.showFloatingText(player.x, player.y, '正在切菜中...', 'negative'); return; }
+
+    if (station.cutComplete && !player.hasItem) {
+        player.hasItem = { type: 'cut_ingredients', ingredients: [...station.ingredients], recipe: station.targetRecipe, emoji: station.targetRecipe.emoji };
+        station.ingredients = [];
+        station.targetRecipe = null;
+        station.cutComplete = false;
+        this.showFloatingText(player.x, player.y, `拿起切好的${player.hasItem.emoji}`, 'positive');
+        return;
+    }
+
+    if (!player.hasItem && station.ingredients.length > 0 && !station.isCutting && !station.cutComplete) {
+        if (!station.targetRecipe) {
+            this.showFloatingText(player.x, player.y, '需要先放入食材！', 'negative');
+            return;
+        }
+        if (station.ingredients.length < station.targetRecipe.ingredients.length) {
+            this.showFloatingText(player.x, player.y, '食材还没凑齐！', 'negative');
+            return;
+        }
+        station.isCutting = true;
+        station.cutProgress = 0;
+        station.cutComplete = false;
+        const speedBonus = player.character?.skillType === 'cut_speed' ? (1 - player.character.skillValue) : 1;
+        station.cutTime = station.targetRecipe.cutTime * speedBonus;
+        this.showFloatingText(player.x, player.y, '开始切菜！🔪', 'positive');
+        return;
+    }
+
+    if (player.hasItem && player.hasItem.type === 'ingredient') {
+        if (station.cutComplete) {
+            this.showFloatingText(player.x, player.y, '先把切好的菜拿走！', 'negative');
+            return;
+        }
+        if (!station.targetRecipe) {
+            const matchingOrder = this.orders.find(o => o.team === player.team && !o.completed &&
+                o.recipe.ingredients.includes(player.hasItem.id));
+            if (matchingOrder) {
+                station.targetRecipe = matchingOrder.recipe;
+                station.ingredients = [];
+                station.cutComplete = false;
+            } else {
+                this.showFloatingText(player.x, player.y, '没有需要这个食材的订单', 'negative');
+                return;
+            }
+        }
+        const neededIngredients = station.targetRecipe.ingredients;
+        const nextNeededIdx = station.ingredients.length;
+        if (nextNeededIdx >= neededIngredients.length) {
+            this.showFloatingText(player.x, player.y, '食材已凑齐，开始切吧！', 'negative');
+            return;
+        }
+        if (player.hasItem.id !== neededIngredients[nextNeededIdx]) {
+            const ingName = INGREDIENTS[neededIngredients[nextNeededIdx]]?.name || neededIngredients[nextNeededIdx];
+            this.showFloatingText(player.x, player.y, `需要${ingName}！`, 'negative');
+            return;
+        }
+        station.ingredients.push(player.hasItem.id);
+        this.showFloatingText(player.x, player.y, `放入${player.hasItem.emoji}`, 'positive');
+        player.hasItem = null;
+        if (station.ingredients.length === neededIngredients.length) {
+            this.showFloatingText(station.x, station.y, '食材齐全！按操作开始切', 'positive');
+        }
+        return;
+    }
+
+    if (!player.hasItem) {
+        this.showFloatingText(player.x, player.y, '需要拿食材！', 'negative');
+    }
+};
+
+window.addEventListener('load', () => {
+    window.game = new KitchenGame();
 });

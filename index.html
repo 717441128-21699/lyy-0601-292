@@ -21,8 +21,12 @@
                     <div id="players-list" class="players-list">
                     </div>
                     <div class="add-player-controls">
-                        <button id="add-player-btn" class="btn btn-primary">➕ 添加玩家</button>
+                        <button id="add-player-btn" class="btn btn-primary">➕ 添加键盘玩家</button>
+                        <button id="add-gamepad-btn" class="btn btn-warning">🎮 添加手柄玩家</button>
                         <button id="add-ai-btn" class="btn btn-secondary">🤖 添加AI</button>
+                    </div>
+                    <div id="gamepad-status" class="gamepad-status" style="margin-top: 10px; padding: 8px; background: #e9ecef; border-radius: 8px; font-size: 13px; color: #555;">
+                        🎮 已连接手柄: <span id="connected-gamepads">无</span>
                     </div>
                 </div>
                 
@@ -146,22 +150,34 @@
 
         <!-- 道具商店窗口 -->
         <div id="shop-screen" class="screen modal-screen">
-            <div class="modal-content">
+            <div class="modal-content" style="max-width: 700px;">
                 <div class="modal-header">
                     <h2>🛒 道具商店</h2>
                     <button id="close-shop-btn" class="btn btn-small">✕</button>
                 </div>
                 
+                <div class="shop-team-selector" style="display: flex; gap: 10px; margin-bottom: 15px; justify-content: center;">
+                    <button id="shop-team-red" class="btn btn-danger active">🔴 红队</button>
+                    <button id="shop-team-blue" class="btn btn-primary">🔵 蓝队</button>
+                </div>
+                
                 <div class="shop-coins">
                     <span>💰 金币：</span>
                     <span id="shop-coins-display">0</span>
+                    <span style="margin-left: 20px;">📦 当前玩家：</span>
+                    <span id="shop-current-player">--</span>
+                </div>
+                
+                <div class="shop-player-inventory" style="background: #f8f9fa; padding: 10px; border-radius: 8px; margin-bottom: 15px;">
+                    <strong>🎒 背包：</strong>
+                    <span id="shop-player-inventory">（空）</span>
                 </div>
                 
                 <div id="shop-items" class="shop-items">
                 </div>
                 
                 <div class="shop-tip">
-                    <p>💡 完成菜谱获得金币，道具使用后立即生效！</p>
+                    <p>💡 选择上方队伍和玩家，完成菜谱获得金币，道具购买后进入对应玩家背包！</p>
                 </div>
             </div>
         </div>
@@ -198,8 +214,46 @@
                 </div>
                 
                 <div class="result-highlights">
-                    <h3>✨ 精彩瞬间</h3>
+                    <h3>✨ 精彩瞬间 <span style="font-size: 14px; font-weight: normal; color: #aaa;">（点击可回看）</span></h3>
                     <div id="highlights-list" class="highlights-list"></div>
+                </div>
+                
+                <!-- 回放播放器 -->
+                <div id="replay-modal" class="modal-screen hidden" style="z-index: 200;">
+                    <div class="modal-content" style="max-width: 900px;">
+                        <div class="modal-header">
+                            <h2>🎬 精彩回放</h2>
+                            <button id="close-replay-btn" class="btn btn-small">✕ 返回结算</button>
+                        </div>
+                        
+                        <div class="replay-info" style="margin-bottom: 15px;">
+                            <h4 id="replay-title" style="margin-bottom: 10px;">--</h4>
+                            <div id="replay-event-info" style="background: #fff3cd; padding: 8px 12px; border-radius: 8px; color: #856404; margin-bottom: 10px;">
+                                --
+                            </div>
+                            <div style="display: flex; gap: 20px; font-size: 14px;">
+                                <span>🔴 红队：<strong id="replay-red-score" style="color: #ff6b6b;">0</strong></span>
+                                <span>🔵 蓝队：<strong id="replay-blue-score" style="color: #4facfe;">0</strong></span>
+                                <span>⏱️ 时间：<strong id="replay-time">--</strong></span>
+                            </div>
+                        </div>
+                        
+                        <div id="replay-canvas" class="replay-canvas" style="width: 100%; height: 400px; background: linear-gradient(180deg, #636e72 0%, #2d3436 100%); border-radius: 10px; position: relative; overflow: hidden; margin-bottom: 15px;">
+                        </div>
+                        
+                        <div class="replay-controls" style="display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 10px;">
+                            <button id="replay-play-btn" class="btn btn-success">▶️ 播放</button>
+                            <button id="replay-pause-btn" class="btn btn-secondary">⏸️ 暂停</button>
+                            <button id="replay-restart-btn" class="btn btn-primary">🔄 重新播放</button>
+                            <span id="replay-progress" style="color: #666;">0% (0.0s / 0.0s)</span>
+                        </div>
+                        
+                        <input type="range" id="replay-slider" min="0" max="100" value="0" style="width: 100%; margin-bottom: 15px;">
+                        
+                        <div class="replay-tips" style="font-size: 12px; color: #888; text-align: center;">
+                            💡 提示：红点和蓝点代表玩家位置移动轨迹，亮色块是当时的事件区域
+                        </div>
+                    </div>
                 </div>
                 
                 <div class="result-actions">
@@ -226,10 +280,11 @@
                     <div class="rule-section">
                         <h3>🎮 操作方式</h3>
                         <ul>
-                            <li><strong>玩家1 (WASD + 空格)：</strong>WASD移动，空格拾取/放置/使用</li>
+                            <li><strong>玩家1 (WASD + 空格)：</strong>WASD移动，空格拾取/放置/使用，Q使用道具</li>
                             <li><strong>玩家2 (方向键 + Enter)：</strong>方向键移动，Enter拾取/放置/使用</li>
-                            <li><strong>玩家3 (IJKL + U)：</strong>IJKL移动，U拾取/放置/使用</li>
-                            <li><strong>玩家4 (8456 + 7)：</strong>小键盘8456移动，7拾取/放置/使用</li>
+                            <li><strong>玩家3 (IJKL + U)：</strong>IJKL移动，U拾取/放置/使用，O使用道具</li>
+                            <li><strong>玩家4 (小键盘 8456 + 7)：</strong>8456移动，7拾取/放置/使用，9使用道具</li>
+                            <li><strong>手柄玩家：</strong>左摇杆/方向键移动，A键(或X键)拾取/放置/使用，X键(或□键)使用道具，LB/RB切换角色选择</li>
                         </ul>
                     </div>
                     

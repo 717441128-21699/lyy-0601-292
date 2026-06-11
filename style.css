@@ -915,6 +915,189 @@ input:checked + .slider:before {
     cursor: not-allowed;
 }
 
+.shop-team-selector .btn.active {
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.5) inset;
+    transform: scale(1.05);
+}
+
+.shop-player-inventory {
+    text-align: center;
+}
+
+.shop-player-select {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.player-option {
+    padding: 6px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+    border: 2px solid #ddd;
+    background: #fff;
+}
+
+.player-option:hover {
+    background: #e9ecef;
+}
+
+.player-option.selected {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+/* 回放样式 */
+.replay-canvas .replay-player {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    transition: all 0.05s linear;
+    border: 2px solid white;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    z-index: 2;
+}
+
+.replay-canvas .replay-player.team-red {
+    background: #ff6b6b;
+}
+
+.replay-canvas .replay-player.team-blue {
+    background: #4facfe;
+}
+
+.replay-canvas .replay-player-label {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: white;
+    white-space: nowrap;
+    background: rgba(0,0,0,0.6);
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+.replay-canvas .replay-station {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    opacity: 0.7;
+    z-index: 1;
+}
+
+.replay-canvas .replay-trail {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    opacity: 0.4;
+    z-index: 0;
+}
+
+.replay-canvas .replay-trail.team-red {
+    background: #ff6b6b;
+}
+
+.replay-canvas .replay-trail.team-blue {
+    background: #4facfe;
+}
+
+.replay-canvas .replay-event-marker {
+    position: absolute;
+    padding: 3px 8px;
+    background: #ffd700;
+    color: #333;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: bold;
+    animation: replayPulse 1s ease infinite;
+    z-index: 10;
+}
+
+@keyframes replayPulse {
+    0%, 100% { opacity: 0.7; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.1); }
+}
+
+.replay-controls input[type="range"] {
+    cursor: pointer;
+}
+
+.highlight-item.replayable {
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.highlight-item.replayable:hover {
+    background: rgba(255, 215, 0, 0.2) !important;
+    transform: translateX(5px);
+}
+
+.gamepad-indicator {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #555;
+    margin-left: 5px;
+}
+
+.gamepad-indicator.connected {
+    background: #28a745;
+    animation: gamepadBlink 1.5s ease infinite;
+}
+
+@keyframes gamepadBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.ingredient-slot {
+    width: 28px;
+    height: 28px;
+    border: 2px dashed #aaa;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    margin: 2px;
+    background: rgba(255,255,255,0.1);
+    transition: all 0.2s;
+}
+
+.ingredient-slot.filled {
+    border-style: solid;
+    border-color: #28a745;
+    background: rgba(40, 167, 69, 0.2);
+}
+
+.dish-progress {
+    position: absolute;
+    bottom: 5px;
+    left: 10%;
+    right: 10%;
+    font-size: 10px;
+    text-align: center;
+    color: white;
+    background: rgba(0,0,0,0.5);
+    border-radius: 4px;
+    padding: 1px 4px;
+}
+
 .shop-item-icon {
     font-size: 40px;
     margin-bottom: 8px;
