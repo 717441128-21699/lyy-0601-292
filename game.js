@@ -485,6 +485,7 @@ class ReplaySystem {
 class KitchenGame {
     constructor() {
         this.state = GameState.LOBBY;
+        this.prevState = GameState.LOBBY;
         this.isPaused = false;
         this.isSpectating = false;
         this.players = [];
@@ -530,7 +531,10 @@ class KitchenGame {
             }
         };
         document.getElementById('add-ai-btn').onclick = () => this.addAI();
-        document.getElementById('rules-btn').onclick = () => this.showScreen(GameState.RULES);
+        document.getElementById('rules-btn').onclick = () => {
+            this.closeAllModals();
+            document.getElementById('rules-screen').classList.add('active');
+        };
         document.getElementById('start-game-btn').onclick = () => this.startCharacterSelect();
         document.getElementById('close-rules-btn').onclick = () => this.closeRules();
         document.getElementById('back-to-lobby-btn').onclick = () => this.backToLobby();
@@ -584,9 +588,10 @@ class KitchenGame {
     }
 
     showScreen(screenName) {
-        const modalScreens = [GameState.SHOP, GameState.RULES];
+        const modalScreens = [GameState.SHOP, GameState.RULES, GameState.REPLAY];
         const mainScreens = [GameState.LOBBY, GameState.CHARACTER_SELECT, GameState.RECIPE_PREVIEW, GameState.BATTLE, GameState.RESULT];
         if (mainScreens.includes(screenName)) {
+            this.prevState = screenName;
             this.closeAllModals();
             document.querySelectorAll('.screen:not(.modal-screen)').forEach(s => s.classList.remove('active'));
         }
@@ -914,19 +919,20 @@ class KitchenGame {
 
     createKitchenStations() {
         const stations = [];
-        const allIngredientIds = Object.keys(INGREDIENTS);
         const neededIngredients = new Set();
         RECIPES.forEach(r => r.ingredients.forEach(ing => neededIngredients.add(ing)));
-        const stationIngredients = [...neededIngredients];
-        while (stationIngredients.length < 12) {
-            const rand = allIngredientIds[Math.floor(Math.random() * allIngredientIds.length)];
-            if (!stationIngredients.includes(rand)) stationIngredients.push(rand);
-        }
+        const allIngredientIds = [...neededIngredients];
+        const extraIngredients = Object.keys(INGREDIENTS).filter(id => !neededIngredients.has(id));
+        const stationIngredients = [...allIngredientIds, ...extraIngredients];
         const positions = [
-            { x: 30, y: 30 }, { x: 100, y: 30 }, { x: 170, y: 30 },
-            { x: 30, y: 340 }, { x: 100, y: 340 }, { x: 170, y: 340 },
-            { x: 440, y: 30 }, { x: 510, y: 30 }, { x: 580, y: 30 },
-            { x: 440, y: 340 }, { x: 510, y: 340 }, { x: 580, y: 340 }
+            { x: 20, y: 20 }, { x: 75, y: 20 }, { x: 130, y: 20 }, { x: 185, y: 20 }, { x: 240, y: 20 },
+            { x: 20, y: 70 }, { x: 240, y: 70 },
+            { x: 370, y: 20 }, { x: 425, y: 20 }, { x: 480, y: 20 }, { x: 535, y: 20 }, { x: 590, y: 20 },
+            { x: 370, y: 70 }, { x: 590, y: 70 },
+            { x: 20, y: 340 }, { x: 75, y: 340 }, { x: 130, y: 340 }, { x: 185, y: 340 }, { x: 240, y: 340 },
+            { x: 20, y: 390 }, { x: 240, y: 390 },
+            { x: 370, y: 340 }, { x: 425, y: 340 }, { x: 480, y: 340 }, { x: 535, y: 340 }, { x: 590, y: 340 },
+            { x: 370, y: 390 }, { x: 590, y: 390 }
         ];
         for (let i = 0; i < positions.length && i < stationIngredients.length; i++) {
             const ingId = stationIngredients[i];
@@ -940,18 +946,18 @@ class KitchenGame {
                 emoji: ing.emoji
             });
         }
-        stations.push({ id: 'cut_red', type: 'cutting', team: 'red', x: 200, y: 80, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
-        stations.push({ id: 'cut_blue', type: 'cutting', team: 'blue', x: 410, y: 80, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
-        stations.push({ id: 'stove_red1', type: 'stove', team: 'red', x: 180, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
-        stations.push({ id: 'stove_red2', type: 'stove', team: 'red', x: 280, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
-        stations.push({ id: 'stove_blue1', type: 'stove', team: 'blue', x: 330, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
-        stations.push({ id: 'stove_blue2', type: 'stove', team: 'blue', x: 430, y: 200, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
-        stations.push({ id: 'serve_red', type: 'serving', team: 'red', x: 200, y: 340, hasDish: null });
-        stations.push({ id: 'serve_blue', type: 'serving', team: 'blue', x: 410, y: 340, hasDish: null });
-        stations.push({ id: 'clean_red', type: 'cleaning', team: 'red', x: 80, y: 220, isDirty: false, cleanProgress: 0 });
-        stations.push({ id: 'clean_blue', type: 'cleaning', team: 'blue', x: 530, y: 220, isDirty: false, cleanProgress: 0 });
-        stations.push({ id: 'trash_red', type: 'trash', team: 'red', x: 80, y: 340 });
-        stations.push({ id: 'trash_blue', type: 'trash', team: 'blue', x: 530, y: 340 });
+        stations.push({ id: 'cut_red', type: 'cutting', team: 'red', x: 285, y: 105, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
+        stations.push({ id: 'cut_blue', type: 'cutting', team: 'blue', x: 330, y: 105, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
+        stations.push({ id: 'stove_red1', type: 'stove', team: 'red', x: 170, y: 165, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'stove_red2', type: 'stove', team: 'red', x: 250, y: 165, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'stove_blue1', type: 'stove', team: 'blue', x: 365, y: 165, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'stove_blue2', type: 'stove', team: 'blue', x: 445, y: 165, ingredients: [], targetRecipe: null, isCooking: false, cookProgress: 0, cookTime: 0, isOnFire: false, isFrozen: false, frozenTime: 0 });
+        stations.push({ id: 'serve_red', type: 'serving', team: 'red', x: 205, y: 295, hasDish: null });
+        stations.push({ id: 'serve_blue', type: 'serving', team: 'blue', x: 405, y: 295, hasDish: null });
+        stations.push({ id: 'clean_red', type: 'cleaning', team: 'red', x: 85, y: 230, isDirty: false, cleanProgress: 0 });
+        stations.push({ id: 'clean_blue', type: 'cleaning', team: 'blue', x: 525, y: 230, isDirty: false, cleanProgress: 0 });
+        stations.push({ id: 'trash_red', type: 'trash', team: 'red', x: 85, y: 295 });
+        stations.push({ id: 'trash_blue', type: 'trash', team: 'blue', x: 525, y: 295 });
         return stations;
     }
 
@@ -1648,7 +1654,8 @@ class KitchenGame {
 
     openShop() {
         this.isPaused = true;
-        this.showScreen(GameState.SHOP);
+        this.closeAllModals();
+        document.getElementById('shop-screen').classList.add('active');
         this.selectShopTeam(this.shopSelectedTeam);
         this.renderShop();
     }
@@ -1656,10 +1663,24 @@ class KitchenGame {
     closeShop() {
         this.isPaused = false;
         this.closeAllModals();
+        this.state = GameState.BATTLE;
+        this.lastFrameTime = performance.now();
     }
 
     closeRules() {
         this.closeAllModals();
+        this.state = this.prevState;
+    }
+
+    openReplay(highlightId) {
+        if (!this.replaySystem.loadReplay(highlightId)) {
+            alert('回放数据不存在');
+            return;
+        }
+        const modal = document.getElementById('replay-modal');
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        modal.classList.add('active');
     }
 
     selectShopTeam(team) {
@@ -1896,15 +1917,6 @@ class KitchenGame {
             item.onclick = () => this.openReplay(hl.id);
             container.appendChild(item);
         });
-    }
-
-    openReplay(highlightId) {
-        if (!this.replaySystem.loadReplay(highlightId)) {
-            alert('回放数据不存在');
-            return;
-        }
-        document.getElementById('replay-modal').classList.remove('hidden');
-        document.getElementById('replay-modal').classList.add('active');
     }
 
     closeReplay() {
