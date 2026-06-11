@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>厨房大乱斗 - 多人对战桌面游戏</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <!-- 大厅窗口 -->
+        <div id="lobby-screen" class="screen active">
+            <div class="lobby-header">
+                <h1 class="game-title">🍳 厨房大乱斗 🍳</h1>
+                <p class="game-subtitle">家庭聚会快节奏对抗游戏</p>
+            </div>
+            
+            <div class="lobby-content">
+                <div class="players-section">
+                    <h2>🎮 玩家加入</h2>
+                    <div id="players-list" class="players-list">
+                    </div>
+                    <div class="add-player-controls">
+                        <button id="add-player-btn" class="btn btn-primary">➕ 添加玩家</button>
+                        <button id="add-ai-btn" class="btn btn-secondary">🤖 添加AI</button>
+                    </div>
+                </div>
+                
+                <div class="settings-section">
+                    <h2>⚙️ 游戏设置</h2>
+                    <div class="setting-item">
+                        <label>回合时长：</label>
+                        <select id="round-duration">
+                            <option value="60">1 分钟</option>
+                            <option value="120" selected>2 分钟</option>
+                            <option value="180">3 分钟</option>
+                            <option value="300">5 分钟</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label>队伍人数：</label>
+                        <select id="team-size">
+                            <option value="1">1v1</option>
+                            <option value="2" selected>2v2</option>
+                            <option value="3">3v3</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label>胜利分数：</label>
+                        <select id="win-score">
+                            <option value="50">50 分</option>
+                            <option value="100" selected>100 分</option>
+                            <option value="150">150 分</option>
+                            <option value="200">200 分</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label>随机事件：</label>
+                        <label class="switch">
+                            <input type="checkbox" id="random-events" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="lobby-footer">
+                <button id="rules-btn" class="btn btn-outline">📖 本地规则</button>
+                <button id="start-game-btn" class="btn btn-large btn-success">🚀 开始游戏</button>
+            </div>
+        </div>
+
+        <!-- 角色选择窗口 -->
+        <div id="character-select-screen" class="screen">
+            <div class="screen-header">
+                <h2>👨‍🍳 选择你的厨师</h2>
+                <button id="back-to-lobby-btn" class="btn btn-small">← 返回大厅</button>
+            </div>
+            
+            <div id="character-select-content">
+            </div>
+            
+            <div class="screen-footer">
+                <button id="confirm-characters-btn" class="btn btn-large btn-success">确认选择 →</button>
+            </div>
+        </div>
+
+        <!-- 菜谱目标窗口 -->
+        <div id="recipe-screen" class="screen">
+            <div class="screen-header">
+                <h2>📋 今日菜谱</h2>
+                <div id="recipe-timer" class="timer">准备时间: 10</div>
+            </div>
+            
+            <div class="recipe-content">
+                <div id="recipe-list" class="recipe-list">
+                </div>
+                <div class="recipe-tips">
+                    <h3>💡 小贴士</h3>
+                    <ul>
+                        <li>抢先完成菜谱可获得额外分数</li>
+                        <li>注意食材新鲜度，过期会扣分</li>
+                        <li>保持台面整洁，脏乱会降低效率</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="screen-footer">
+                <button id="start-battle-btn" class="btn btn-large btn-danger">🔥 开始对战！</button>
+            </div>
+        </div>
+
+        <!-- 操作对战窗口 -->
+        <div id="battle-screen" class="screen">
+            <div class="battle-header">
+                <div class="team-score team-red">
+                    <span class="team-name">🔴 红队</span>
+                    <span id="red-score" class="score">0</span>
+                </div>
+                <div class="battle-timer">
+                    <div id="battle-time" class="time-display">02:00</div>
+                    <div id="event-banner" class="event-banner hidden"></div>
+                </div>
+                <div class="team-score team-blue">
+                    <span id="blue-score" class="score">0</span>
+                    <span class="team-name">🔵 蓝队</span>
+                </div>
+            </div>
+            
+            <div class="battle-arena">
+                <div id="kitchen-area" class="kitchen-area">
+                </div>
+                
+                <div class="player-hud-container">
+                    <div id="player-huds" class="player-huds">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="battle-footer">
+                <button id="shop-btn" class="btn btn-warning">🛒 道具商店</button>
+                <button id="pause-btn" class="btn btn-secondary">⏸️ 暂停</button>
+                <button id="spectate-btn" class="btn btn-outline">👁️ 观战</button>
+            </div>
+        </div>
+
+        <!-- 道具商店窗口 -->
+        <div id="shop-screen" class="screen modal-screen">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>🛒 道具商店</h2>
+                    <button id="close-shop-btn" class="btn btn-small">✕</button>
+                </div>
+                
+                <div class="shop-coins">
+                    <span>💰 金币：</span>
+                    <span id="shop-coins-display">0</span>
+                </div>
+                
+                <div id="shop-items" class="shop-items">
+                </div>
+                
+                <div class="shop-tip">
+                    <p>💡 完成菜谱获得金币，道具使用后立即生效！</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 赛后结算窗口 -->
+        <div id="result-screen" class="screen">
+            <div class="result-content">
+                <div class="result-header">
+                    <h2 id="result-title">🎉 比赛结束！</h2>
+                    <div id="winner-display" class="winner-display"></div>
+                </div>
+                
+                <div class="result-stats">
+                    <div class="result-team result-red">
+                        <h3>🔴 红队</h3>
+                        <div id="red-final-score" class="final-score">0</div>
+                        <div id="red-players-stats" class="players-stats"></div>
+                    </div>
+                    <div class="result-vs">VS</div>
+                    <div class="result-team result-blue">
+                        <h3>🔵 蓝队</h3>
+                        <div id="blue-final-score" class="final-score">0</div>
+                        <div id="blue-players-stats" class="players-stats"></div>
+                    </div>
+                </div>
+                
+                <div class="result-awards">
+                    <h3>🏆 搞笑称号</h3>
+                    <div id="awards-list" class="awards-list"></div>
+                </div>
+                
+                <div class="result-streak">
+                    <div id="streak-info" class="streak-info"></div>
+                </div>
+                
+                <div class="result-highlights">
+                    <h3>✨ 精彩瞬间</h3>
+                    <div id="highlights-list" class="highlights-list"></div>
+                </div>
+                
+                <div class="result-actions">
+                    <button id="play-again-btn" class="btn btn-large btn-success">🔄 再来一局</button>
+                    <button id="back-to-lobby-from-result-btn" class="btn btn-large btn-secondary">🏠 返回大厅</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 本地规则窗口 -->
+        <div id="rules-screen" class="screen modal-screen">
+            <div class="modal-content modal-large">
+                <div class="modal-header">
+                    <h2>📖 本地规则</h2>
+                    <button id="close-rules-btn" class="btn btn-small">✕</button>
+                </div>
+                
+                <div class="rules-content">
+                    <div class="rule-section">
+                        <h3>🎯 游戏目标</h3>
+                        <p>在限定时间内，通过完成菜谱获得分数，先达到胜利分数或时间结束时分数更高的队伍获胜！</p>
+                    </div>
+                    
+                    <div class="rule-section">
+                        <h3>🎮 操作方式</h3>
+                        <ul>
+                            <li><strong>玩家1 (WASD + 空格)：</strong>WASD移动，空格拾取/放置/使用</li>
+                            <li><strong>玩家2 (方向键 + Enter)：</strong>方向键移动，Enter拾取/放置/使用</li>
+                            <li><strong>玩家3 (IJKL + U)：</strong>IJKL移动，U拾取/放置/使用</li>
+                            <li><strong>玩家4 (8456 + 7)：</strong>小键盘8456移动，7拾取/放置/使用</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="rule-section">
+                        <h3>🍳 游戏流程</h3>
+                        <ol>
+                            <li>从食材区获取食材</li>
+                            <li>在切菜台切配食材</li>
+                            <li>在炉灶上烹饪</li>
+                            <li>上菜到对应订单窗口</li>
+                            <li>清洁脏盘子和台面</li>
+                        </ol>
+                    </div>
+                    
+                    <div class="rule-section">
+                        <h3>🎁 道具说明</h3>
+                        <ul>
+                            <li><strong>🧊 冰冻锅：</strong>冻结对手的炉灶3秒</li>
+                            <li><strong>👟 加速鞋：</strong>移动速度提升50%，持续5秒</li>
+                            <li><strong>📋 偷换订单：</strong>和对手交换一个当前订单</li>
+                            <li><strong>🧹 清洁刷：</strong>瞬间清洁所有台面</li>
+                            <li><strong>⭐ 双倍分：</strong>下一个完成的订单分数翻倍</li>
+                            <li><strong>🛡️ 防护罩：</strong>免疫下一次负面效果</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="rule-section">
+                        <h3>⚠️ 随机事件</h3>
+                        <ul>
+                            <li><strong>🔥 火警：</strong>炉灶起火，需要立即扑灭，否则扣分</li>
+                            <li><strong>💡 停电：</strong>视野变暗，移动速度降低</li>
+                            <li><strong>🐀 老鼠出没：</strong>老鼠偷走地上的食材</li>
+                            <li><strong>🎊 加时赛：</strong>时间结束时若平分，延长30秒</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="rule-section">
+                        <h3>🏆 连胜奖励</h3>
+                        <p>连续获胜可获得连胜奖励，每连胜一场额外获得10%金币奖励，最高5连胜50%加成！</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 暂停弹窗 -->
+        <div id="pause-modal" class="modal-screen hidden">
+            <div class="modal-content">
+                <h2>⏸️ 游戏暂停</h2>
+                <div class="pause-actions">
+                    <button id="resume-btn" class="btn btn-large btn-success">▶️ 继续游戏</button>
+                    <button id="quit-game-btn" class="btn btn-large btn-danger">🚪 退出游戏</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 观战提示 -->
+        <div id="spectate-overlay" class="spectate-overlay hidden">
+            <div class="spectate-content">
+                <p>👁️ 观战模式</p>
+                <p class="spectate-hint">按任意键退出观战</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
