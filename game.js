@@ -532,7 +532,7 @@ class KitchenGame {
         document.getElementById('add-ai-btn').onclick = () => this.addAI();
         document.getElementById('rules-btn').onclick = () => this.showScreen(GameState.RULES);
         document.getElementById('start-game-btn').onclick = () => this.startCharacterSelect();
-        document.getElementById('close-rules-btn').onclick = () => this.showScreen(GameState.LOBBY);
+        document.getElementById('close-rules-btn').onclick = () => this.closeRules();
         document.getElementById('back-to-lobby-btn').onclick = () => this.backToLobby();
         document.getElementById('confirm-characters-btn').onclick = () => this.startRecipePreview();
         document.getElementById('start-battle-btn').onclick = () => this.startBattle();
@@ -570,9 +570,24 @@ class KitchenGame {
         });
     }
 
+    closeAllModals() {
+        document.querySelectorAll('.modal-screen').forEach(m => {
+            m.classList.remove('active');
+            m.classList.remove('show');
+        });
+        document.getElementById('shop-screen').classList.remove('active');
+        document.getElementById('rules-screen').classList.remove('active');
+        document.getElementById('replay-modal').classList.remove('active');
+        document.getElementById('replay-modal').classList.add('hidden');
+        document.getElementById('replay-modal').style.display = 'none';
+        document.getElementById('pause-modal').classList.remove('active');
+    }
+
     showScreen(screenName) {
         const modalScreens = [GameState.SHOP, GameState.RULES];
-        if (!modalScreens.includes(screenName) && screenName !== GameState.REPLAY) {
+        const mainScreens = [GameState.LOBBY, GameState.CHARACTER_SELECT, GameState.RECIPE_PREVIEW, GameState.BATTLE, GameState.RESULT];
+        if (mainScreens.includes(screenName)) {
+            this.closeAllModals();
             document.querySelectorAll('.screen:not(.modal-screen)').forEach(s => s.classList.remove('active'));
         }
         const map = {
@@ -899,16 +914,30 @@ class KitchenGame {
 
     createKitchenStations() {
         const stations = [];
-        const ingredientIds = Object.keys(INGREDIENTS);
-        const ingredientEmojis = ['🥬', '🍅', '🥒', '🧅', '🥕', '🥩', '🍞', '🧀', '🍚', '🐟', '🥚', '🥔'];
-        for (let i = 0; i < 6; i++) {
+        const allIngredientIds = Object.keys(INGREDIENTS);
+        const neededIngredients = new Set();
+        RECIPES.forEach(r => r.ingredients.forEach(ing => neededIngredients.add(ing)));
+        const stationIngredients = [...neededIngredients];
+        while (stationIngredients.length < 12) {
+            const rand = allIngredientIds[Math.floor(Math.random() * allIngredientIds.length)];
+            if (!stationIngredients.includes(rand)) stationIngredients.push(rand);
+        }
+        const positions = [
+            { x: 30, y: 30 }, { x: 100, y: 30 }, { x: 170, y: 30 },
+            { x: 30, y: 340 }, { x: 100, y: 340 }, { x: 170, y: 340 },
+            { x: 440, y: 30 }, { x: 510, y: 30 }, { x: 580, y: 30 },
+            { x: 440, y: 340 }, { x: 510, y: 340 }, { x: 580, y: 340 }
+        ];
+        for (let i = 0; i < positions.length && i < stationIngredients.length; i++) {
+            const ingId = stationIngredients[i];
+            const ing = INGREDIENTS[ingId];
             stations.push({
                 id: `ing_${i}`,
                 type: 'ingredient',
-                x: 30 + (i % 3) * 70,
-                y: i < 3 ? 30 : 340,
-                ingredientId: ingredientIds[i % ingredientIds.length],
-                emoji: ingredientEmojis[i % ingredientEmojis.length]
+                x: positions[i].x,
+                y: positions[i].y,
+                ingredientId: ingId,
+                emoji: ing.emoji
             });
         }
         stations.push({ id: 'cut_red', type: 'cutting', team: 'red', x: 200, y: 80, ingredients: [], targetRecipe: null, isCutting: false, cutProgress: 0, cutTime: 0 });
@@ -1456,6 +1485,15 @@ class KitchenGame {
 
     updateAI(ai, dt) {
         ai.aiTimer -= dt;
+        if (ai.aiItemCooldown === undefined) ai.aiItemCooldown = 0;
+        ai.aiItemCooldown = Math.max(0, ai.aiItemCooldown - dt);
+        if (ai.inventory.length > 0 && ai.aiItemCooldown <= 0 && Math.random() < 0.005) {
+            const itemToUse = this.pickAIItem(ai);
+            if (itemToUse >= 0) {
+                this.useItem(ai.id, itemToUse);
+                ai.aiItemCooldown = 8 + Math.random() * 5;
+            }
+        }
         const baseSpeed = ai.character?.skillType === 'move_speed' ? 150 * (1 + ai.character.skillValue) : 150;
         if (!ai.aiTarget || ai.aiTimer <= 0) {
             ai.aiTarget = this.pickAITarget(ai);
@@ -1473,6 +1511,24 @@ class KitchenGame {
                 ai.y += (dy / dist) * baseSpeed * dt;
             }
         }
+    }
+
+    pickAIItem(ai) {
+        const enemyTeam = ai.team === 'red' ? 'blue' : 'red';
+        const enemyCooking = this.kitchenStations.some(s => s.type === 'stove' && s.team === enemyTeam && s.isCooking);
+        const myCooking = this.kitchenStations.some(s => s.type === 'stove' && s.team === ai.team && s.isCooking);
+        const myUrgentOrder = this.orders.some(o => o.team === ai.team && !o.completed && o.timeRemaining < 15);
+        for (let i = 0; i < ai.inventory.length; i++) {
+            const item = ai.inventory[i];
+            if (item.id === 'freeze_pot' && enemyCooking && Math.random() < 0.7) return i;
+            if (item.id === 'speed_shoes' && !ai.speedBoost && Math.random() < 0.5) return i;
+            if (item.id === 'instant_cook' && myCooking && Math.random() < 0.8) return i;
+            if (item.id === 'time_extend' && myUrgentOrder && Math.random() < 0.8) return i;
+            if (item.id === 'double_score' && !ai.doubleScore && Math.random() < 0.4) return i;
+            if (item.id === 'shield' && !ai.hasShield && Math.random() < 0.3) return i;
+        }
+        if (ai.inventory.length > 0 && Math.random() < 0.3) return 0;
+        return -1;
     }
 
     pickAITarget(ai) {
@@ -1599,16 +1655,23 @@ class KitchenGame {
 
     closeShop() {
         this.isPaused = false;
-        this.showScreen(GameState.BATTLE);
+        this.closeAllModals();
+    }
+
+    closeRules() {
+        this.closeAllModals();
     }
 
     selectShopTeam(team) {
         this.shopSelectedTeam = team;
         document.getElementById('shop-team-red').classList.toggle('active', team === 'red');
         document.getElementById('shop-team-blue').classList.toggle('active', team === 'blue');
-        const teamPlayers = this.players.filter(p => p.team === team && !p.isAI);
+        const teamPlayers = this.players.filter(p => p.team === team);
         if (teamPlayers.length > 0) {
-            if (!teamPlayers.find(p => p.id === this.shopSelectedPlayerId)) {
+            const humanPlayer = teamPlayers.find(p => !p.isAI);
+            if (humanPlayer) {
+                this.shopSelectedPlayerId = humanPlayer.id;
+            } else {
                 this.shopSelectedPlayerId = teamPlayers[0].id;
             }
         } else {
@@ -1621,7 +1684,8 @@ class KitchenGame {
         const player = this.players.find(p => p.id === this.shopSelectedPlayerId);
         if (player) {
             document.getElementById('shop-coins-display').textContent = player.coins;
-            document.getElementById('shop-current-player').textContent = `${player.character?.emoji || '👤'} ${player.name}`;
+            const aiTag = player.isAI ? ' (AI)' : '';
+            document.getElementById('shop-current-player').textContent = `${player.character?.emoji || '👤'} ${player.name}${aiTag}`;
             const invHtml = player.inventory.length > 0
                 ? player.inventory.map(i => `${i.emoji}${i.name}`).join('、')
                 : '（空）';
@@ -1633,14 +1697,15 @@ class KitchenGame {
         }
         const container = document.getElementById('shop-items');
         container.innerHTML = '';
-        const teamPlayerOptions = this.players.filter(p => p.team === this.shopSelectedTeam && !p.isAI);
+        const teamPlayerOptions = this.players.filter(p => p.team === this.shopSelectedTeam);
         if (teamPlayerOptions.length > 1) {
             const selector = document.createElement('div');
             selector.className = 'shop-player-select';
             teamPlayerOptions.forEach(p => {
                 const opt = document.createElement('div');
+                const aiTag = p.isAI ? ' (AI)' : '';
                 opt.className = `player-option${p.id === this.shopSelectedPlayerId ? ' selected' : ''}`;
-                opt.textContent = `${p.character?.emoji || '👤'} ${p.name} (💰${p.coins})`;
+                opt.textContent = `${p.character?.emoji || '👤'} ${p.name}${aiTag} (💰${p.coins})`;
                 opt.onclick = () => { this.shopSelectedPlayerId = p.id; this.renderShop(); };
                 selector.appendChild(opt);
             });
@@ -1702,8 +1767,6 @@ class KitchenGame {
 
     quitToLobby() {
         if (this.gameLoop) cancelAnimationFrame(this.gameLoop);
-        document.getElementById('pause-modal').classList.remove('active');
-        document.getElementById('spectate-overlay').classList.add('hidden');
         this.isPaused = false;
         this.isSpectating = false;
         this.players = [];
@@ -1711,6 +1774,8 @@ class KitchenGame {
         this.keyboardSchemeIndex = 0;
         this.gamepadManager.playerGamepadMap.clear();
         this.gamepadManager.updateGamepadStatusUI();
+        this.closeAllModals();
+        document.getElementById('spectate-overlay').classList.add('hidden');
         this.showScreen(GameState.LOBBY);
         this.updateLobbyUI();
     }
@@ -1844,8 +1909,7 @@ class KitchenGame {
 
     closeReplay() {
         this.replaySystem.pause();
-        document.getElementById('replay-modal').classList.add('hidden');
-        document.getElementById('replay-modal').classList.remove('active');
+        this.closeAllModals();
     }
 }
 
